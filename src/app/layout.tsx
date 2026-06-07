@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import './globals.css';
+import { SupabaseConfigProvider } from '@/lib/supabase-config-inject';
 
 export const metadata: Metadata = {
   title: '备胎辅助器',
@@ -14,7 +15,9 @@ export default function RootLayout({
   return (
     <html lang="zh-CN" className="dark">
       <body className="min-h-screen bg-background text-foreground antialiased">
-        {children}
+        <SupabaseConfigProvider>
+          {children}
+        </SupabaseConfigProvider>
       </body>
     </html>
   );

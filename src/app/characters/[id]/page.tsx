@@ -12,6 +12,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { BASIC_INFO_FIELDS, COMMON_TOPICS, EMOTIONAL_STATES, DAILY_INTERACTION_FIELDS } from '@/lib/constants';
+import { authFetch, requireAuth } from '@/lib/auth-helpers';
+import { useSupabaseConfig } from '@/lib/supabase-config-inject';
 
 interface Character {
   id: number;
@@ -72,12 +74,21 @@ export default function CharacterDetailPage() {
   const [newRecordNotes, setNewRecordNotes] = useState('');
   const [newRecordInteractions, setNewRecordInteractions] = useState<Record<string, string>>({});
 
+  const { isLoading: configLoading } = useSupabaseConfig();
+
+  useEffect(() => {
+    if (configLoading) return;
+    requireAuth().then(user => {
+      if (!user) router.replace('/login');
+    });
+  }, [configLoading, router]);
+
   const fetchAll = useCallback(async () => {
     try {
       const [charRes, notesRes, recordsRes] = await Promise.all([
-        fetch(`/api/characters/${characterId}`),
-        fetch(`/api/characters/${characterId}/notes`),
-        fetch(`/api/characters/${characterId}/daily-records`),
+        authFetch(`/api/characters/${characterId}`),
+        authFetch(`/api/characters/${characterId}/notes`),
+        authFetch(`/api/characters/${characterId}/daily-records`),
       ]);
       const charJson = await charRes.json();
       const notesJson = await notesRes.json();
@@ -97,15 +108,16 @@ export default function CharacterDetailPage() {
   }, [characterId]);
 
   useEffect(() => {
+    if (configLoading) return;
     fetchAll();
-  }, [fetchAll]);
+  }, [fetchAll, configLoading]);
 
   // Basic info update
   const updateBasicInfo = async (key: string, value: string) => {
     if (!character) return;
     const newBasicInfo = { ...(character.basic_info || {}), [key]: value };
     try {
-      const res = await fetch(`/api/characters/${characterId}`, {
+      const res = await authFetch(`/api/characters/${characterId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ basic_info: newBasicInfo }),
@@ -122,7 +134,7 @@ export default function CharacterDetailPage() {
     if (!character) return;
     const newTopics = { ...(character.topics || {}), [key]: value };
     try {
-      const res = await fetch(`/api/characters/${characterId}`, {
+      const res = await authFetch(`/api/characters/${characterId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ topics: newTopics }),
@@ -138,7 +150,7 @@ export default function CharacterDetailPage() {
   const updateNickname = async () => {
     if (!nicknameValue.trim()) return;
     try {
-      const res = await fetch(`/api/characters/${characterId}`, {
+      const res = await authFetch(`/api/characters/${characterId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ nickname: nicknameValue.trim() }),
@@ -155,7 +167,7 @@ export default function CharacterDetailPage() {
   const createNote = async () => {
     if (!newNoteContent.trim()) return;
     try {
-      const res = await fetch(`/api/characters/${characterId}/notes`, {
+      const res = await authFetch(`/api/characters/${characterId}/notes`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ content: newNoteContent.trim() }),
@@ -173,7 +185,7 @@ export default function CharacterDetailPage() {
   const updateNote = async (noteId: number) => {
     if (!editingNoteContent.trim()) return;
     try {
-      const res = await fetch(`/api/characters/${characterId}/notes/${noteId}`, {
+      const res = await authFetch(`/api/characters/${characterId}/notes/${noteId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ content: editingNoteContent.trim() }),
@@ -191,7 +203,7 @@ export default function CharacterDetailPage() {
   const deleteNote = async (noteId: number) => {
     if (!confirm('确定删除这条笔记？')) return;
     try {
-      const res = await fetch(`/api/characters/${characterId}/notes/${noteId}`, { method: 'DELETE' });
+      const res = await authFetch(`/api/characters/${characterId}/notes/${noteId}`, { method: 'DELETE' });
       const json = await res.json();
       if (json.success) {
         setNotes(prev => prev.filter(n => n.id !== noteId));
@@ -210,7 +222,7 @@ export default function CharacterDetailPage() {
         const val = newRecordInteractions[field.key];
         interactionData[field.key] = val === 'yes' ? true : val === 'no' ? false : null;
       }
-      const res = await fetch(`/api/characters/${characterId}/daily-records`, {
+      const res = await authFetch(`/api/characters/${characterId}/daily-records`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -237,7 +249,7 @@ export default function CharacterDetailPage() {
   const deleteDailyRecord = async (recordId: number) => {
     if (!confirm('确定删除这条记录？')) return;
     try {
-      const res = await fetch(`/api/characters/${characterId}/daily-records/${recordId}`, { method: 'DELETE' });
+      const res = await authFetch(`/api/characters/${characterId}/daily-records/${recordId}`, { method: 'DELETE' });
       const json = await res.json();
       if (json.success) {
         setDailyRecords(prev => prev.filter(r => r.id !== recordId));

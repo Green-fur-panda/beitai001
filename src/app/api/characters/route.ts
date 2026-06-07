@@ -31,12 +31,6 @@ function calculateScore(
   const noteScore = Math.min(SCORING.note_max, noteCount * SCORING.note_per_item);
 
   // 每日记录基础: 每7天20分
-  const dailyBaseScore = Math.min(
-    Math.floor(dailyRecordCount / 7) * SCORING.daily_base_per_7days + 
-    Math.min(SCORING.daily_base_per_7days, Math.round((dailyRecordCount % 7) / 7 * SCORING.daily_base_per_7days)),
-    dailyRecordCount >= 7 ? SCORING.daily_base_per_7days : Math.round((dailyRecordCount / 7) * SCORING.daily_base_per_7days)
-  );
-  // Simplified: 7天=20分，按天数比例
   const dailyBase = Math.round((dailyRecordCount / 7) * SCORING.daily_base_per_7days);
 
   // 每日互动加分（反问、找话题、表情包、照片、语音）
@@ -47,7 +41,6 @@ function calculateScore(
     if (record.used_emoji) interactionScore += SCORING.used_emoji;
     if (record.shared_photo) interactionScore += SCORING.shared_photo;
     if (record.sent_voice) interactionScore += SCORING.sent_voice;
-    // 情绪状态加分
     const emotion = EMOTIONAL_STATES.find(e => e.value === record.emotional_state);
     if (emotion) interactionScore += emotion.score;
   }
@@ -58,12 +51,28 @@ function calculateScore(
   return basicScore + topicScore + noteScore + dailyBase + interactionScore + dailyBonus;
 }
 
+async function authenticate(request: NextRequest) {
+  const token = request.headers.get('x-session');
+  if (!token) {
+    return { error: NextResponse.json({ error: '请先登录' }, { status: 401 }), user: null, client: null };
+  }
+  const client = getSupabaseClient(token);
+  const { data: { user }, error: authError } = await client.auth.getUser();
+  if (authError || !user) {
+    return { error: NextResponse.json({ error: '认证失败' }, { status: 401 }), user: null, client: null };
+  }
+  return { error: null, user, client };
+}
+
 // GET /api/characters - list all characters with scores
-export async function GET() {
-  const client = getSupabaseClient();
+export async function GET(request: NextRequest) {
+  const { error: authError, user, client } = await authenticate(request);
+  if (authError || !user || !client) return authError!;
+
   const { data, error } = await client
     .from('characters')
     .select('id, nickname, basic_info, topics, created_at, updated_at')
+    .eq('user_id', user.id)
     .order('updated_at', { ascending: false });
 
   if (error) {
@@ -72,8 +81,8 @@ export async function GET() {
 
   // Fetch note counts and full daily records for scoring
   const [notesRes, recordsRes] = await Promise.all([
-    client.from('custom_notes').select('character_id'),
-    client.from('daily_records').select('character_id, did_ask_back, did_find_topic, used_emoji, shared_photo, sent_voice, emotional_state'),
+    client.from('custom_notes').select('character_id').eq('user_id', user.id),
+    client.from('daily_records').select('character_id, did_ask_back, did_find_topic, used_emoji, shared_photo, sent_voice, emotional_state').eq('user_id', user.id),
   ]);
 
   const noteCounts = new Map<number, number>();
@@ -93,7 +102,6 @@ export async function GET() {
     }
   }
 
-  // Add score to each character
   const charactersWithScores = (data || []).map(char => ({
     ...char,
     score: calculateScore(
@@ -110,6 +118,9 @@ export async function GET() {
 
 // POST /api/characters - create a new character
 export async function POST(request: NextRequest) {
+  const { error: authError, user, client } = await authenticate(request);
+  if (authError || !user || !client) return authError!;
+
   const body = await request.json();
   const { nickname } = body;
 
@@ -118,10 +129,10 @@ export async function POST(request: NextRequest) {
   }
 
   // Check count limit (max 50)
-  const client = getSupabaseClient();
   const { count, error: countError } = await client
     .from('characters')
-    .select('*', { count: 'exact', head: true });
+    .select('*', { count: 'exact', head: true })
+    .eq('user_id', user.id);
 
   if (countError) {
     return NextResponse.json({ error: countError.message }, { status: 500 });
@@ -137,6 +148,7 @@ export async function POST(request: NextRequest) {
       nickname: nickname.trim(),
       basic_info: {},
       topics: {},
+      user_id: user.id,
     })
     .select()
     .single();

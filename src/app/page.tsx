@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Card, CardContent } from '@/components/ui/card';
@@ -10,6 +11,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { BASIC_INFO_FIELDS, COMMON_TOPICS } from '@/lib/constants';
+import { authFetch, requireAuth, logout } from '@/lib/auth-helpers';
+import { useSupabaseConfig } from '@/lib/supabase-config-inject';
 
 interface Character {
   id: number;
@@ -81,15 +84,36 @@ function getScoreLabelStyle(score: number): string {
 }
 
 export default function HomePage() {
+  const router = useRouter();
+  const { isLoading: configLoading } = useSupabaseConfig();
   const [characters, setCharacters] = useState<Character[]>([]);
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [newNickname, setNewNickname] = useState('');
   const [quote] = useState(() => getRandomQuote());
+  const [userEmail, setUserEmail] = useState('');
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+
+  useEffect(() => {
+    if (configLoading) return;
+    const checkAuth = async () => {
+      const user = await requireAuth();
+      if (!user) {
+        router.replace('/login');
+        return;
+      }
+      setUserEmail(user.email);
+    };
+    checkAuth();
+  }, [configLoading, router]);
 
   const fetchCharacters = useCallback(async () => {
     try {
-      const res = await fetch('/api/characters');
+      const res = await authFetch('/api/characters');
+      if (res.status === 401) {
+        router.replace('/login');
+        return;
+      }
       const json = await res.json();
       if (json.data) {
         setCharacters(json.data);
@@ -99,16 +123,17 @@ export default function HomePage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [router]);
 
   useEffect(() => {
+    if (configLoading) return;
     fetchCharacters();
-  }, [fetchCharacters]);
+  }, [fetchCharacters, configLoading]);
 
   const handleCreate = async () => {
     if (!newNickname.trim()) return;
     try {
-      const res = await fetch('/api/characters', {
+      const res = await authFetch('/api/characters', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ nickname: newNickname.trim() }),
@@ -132,7 +157,7 @@ export default function HomePage() {
     if (!confirm('确定要删除这个目标吗？所有相关数据将被清除。')) return;
 
     try {
-      const res = await fetch(`/api/characters/${id}`, { method: 'DELETE' });
+      const res = await authFetch(`/api/characters/${id}`, { method: 'DELETE' });
       const json = await res.json();
       if (json.success) {
         setCharacters(prev => prev.filter(c => c.id !== id));
@@ -141,6 +166,23 @@ export default function HomePage() {
       console.error('Failed to delete character:', err);
     }
   };
+
+  const handleLogout = () => {
+    setShowLogoutConfirm(true);
+  };
+
+  const confirmLogout = async () => {
+    setShowLogoutConfirm(false);
+    await logout(router);
+  };
+
+  if (configLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="text-muted-foreground">加载中...</div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -206,35 +248,48 @@ export default function HomePage() {
               {characters.length}/50
             </span>
           </div>
-          <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-            <DialogTrigger asChild>
-              <Button size="sm" className="bg-primary text-primary-foreground hover:bg-primary/90">
-                + 新增目标
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="bg-card border-border">
-              <DialogHeader>
-                <DialogTitle>新增目标</DialogTitle>
-              </DialogHeader>
-              <div className="space-y-4 pt-2">
-                <div className="space-y-2">
-                  <Label htmlFor="nickname">昵称 / 代号</Label>
-                  <Input
-                    id="nickname"
-                    value={newNickname}
-                    onChange={(e) => setNewNickname(e.target.value)}
-                    placeholder="给对方起个代号..."
-                    className="bg-secondary border-border"
-                    onKeyDown={(e) => e.key === 'Enter' && handleCreate()}
-                    autoFocus
-                  />
-                </div>
-                <Button onClick={handleCreate} className="w-full bg-primary text-primary-foreground hover:bg-primary/90">
-                  创建
+          <div className="flex items-center gap-3">
+            {/* User info & Logout */}
+            <div className="flex items-center gap-2">
+              <span className="hidden sm:inline text-xs text-muted-foreground">{userEmail}</span>
+              <button
+                onClick={handleLogout}
+                className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                title="退出登录"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+              </button>
+            </div>
+            <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+              <DialogTrigger asChild>
+                <Button size="sm" className="bg-primary text-primary-foreground hover:bg-primary/90">
+                  + 新增目标
                 </Button>
-              </div>
-            </DialogContent>
-          </Dialog>
+              </DialogTrigger>
+              <DialogContent className="bg-card border-border">
+                <DialogHeader>
+                  <DialogTitle>新增目标</DialogTitle>
+                </DialogHeader>
+                <div className="space-y-4 pt-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="nickname">昵称 / 代号</Label>
+                    <Input
+                      id="nickname"
+                      value={newNickname}
+                      onChange={(e) => setNewNickname(e.target.value)}
+                      placeholder="给对方起个代号..."
+                      className="bg-secondary border-border"
+                      onKeyDown={(e) => e.key === 'Enter' && handleCreate()}
+                      autoFocus
+                    />
+                  </div>
+                  <Button onClick={handleCreate} className="w-full bg-primary text-primary-foreground hover:bg-primary/90">
+                    创建
+                  </Button>
+                </div>
+              </DialogContent>
+            </Dialog>
+          </div>
         </div>
       </div>
 
@@ -344,6 +399,31 @@ export default function HomePage() {
             </p>
           </div>
         </footer>
+      )}
+
+      {/* Logout confirmation dialog */}
+      {showLogoutConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+          <div className="mx-4 w-full max-w-sm rounded-xl border border-border bg-card p-6">
+            <h3 className="mb-2 text-lg font-medium text-foreground">确认退出</h3>
+            <p className="mb-6 text-sm text-muted-foreground">退出后需要重新登录才能查看数据</p>
+            <div className="flex gap-3">
+              <Button
+                variant="outline"
+                className="flex-1"
+                onClick={() => setShowLogoutConfirm(false)}
+              >
+                取消
+              </Button>
+              <Button
+                className="flex-1 bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                onClick={confirmLogout}
+              >
+                退出登录
+              </Button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

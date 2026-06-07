@@ -5,15 +5,30 @@ interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
-// GET /api/characters/[id]/notes - list custom notes
-export async function GET(_request: NextRequest, { params }: RouteParams) {
-  const { id } = await params;
-  const client = getSupabaseClient();
+async function authenticate(request: NextRequest) {
+  const token = request.headers.get('x-session');
+  if (!token) {
+    return { error: NextResponse.json({ error: '请先登录' }, { status: 401 }), user: null, client: null };
+  }
+  const client = getSupabaseClient(token);
+  const { data: { user }, error: authError } = await client.auth.getUser();
+  if (authError || !user) {
+    return { error: NextResponse.json({ error: '认证失败' }, { status: 401 }), user: null, client: null };
+  }
+  return { error: null, user, client };
+}
 
+// GET /api/characters/[id]/notes - list custom notes
+export async function GET(request: NextRequest, { params }: RouteParams) {
+  const { error: authError, user, client } = await authenticate(request);
+  if (authError || !user || !client) return authError!;
+
+  const { id } = await params;
   const { data, error } = await client
     .from('custom_notes')
     .select('*')
     .eq('character_id', id)
+    .eq('user_id', user.id)
     .order('created_at', { ascending: false });
 
   if (error) {
@@ -25,6 +40,9 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
 
 // POST /api/characters/[id]/notes - create custom note
 export async function POST(request: NextRequest, { params }: RouteParams) {
+  const { error: authError, user, client } = await authenticate(request);
+  if (authError || !user || !client) return authError!;
+
   const { id } = await params;
   const body = await request.json();
   const { content } = body;
@@ -33,12 +51,12 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     return NextResponse.json({ error: '笔记内容不能为空' }, { status: 400 });
   }
 
-  const client = getSupabaseClient();
   const { data, error } = await client
     .from('custom_notes')
     .insert({
       character_id: parseInt(id, 10),
       content: content.trim(),
+      user_id: user.id,
     })
     .select()
     .single();
