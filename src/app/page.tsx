@@ -2,22 +2,35 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { BASIC_INFO_FIELDS, COMMON_TOPICS, AVATAR_EMOJIS } from '@/lib/constants';
+import { BASIC_INFO_FIELDS, COMMON_TOPICS } from '@/lib/constants';
 
 interface Character {
   id: number;
   nickname: string;
-  avatar_emoji: string;
   basic_info: Record<string, string>;
   topics: Record<string, string>;
   created_at: string;
   updated_at: string;
+}
+
+const QUOTES = [
+  { text: '爱情不是死磕的游戏，找对人比努力更重要。', author: '' },
+  { text: '与其在错的人身上耗尽耐心，不如多给自己一个遇见对的机会。', author: '' },
+  { text: '勇敢走出去，每多认识一个人，就多一分遇见对的人的运气。', author: '' },
+  { text: '别把所有的鸡蛋放在一个篮子里——在感情里，这也算一种智慧。', author: '' },
+  { text: '最好的爱情不是追来的，是在认识足够多的人之后，水到渠成的。', author: '' },
+  { text: '认识更多的人，不是为了玩弄感情，而是为了不再错过对的人。', author: '' },
+];
+
+function getRandomQuote() {
+  return QUOTES[Math.floor(Math.random() * QUOTES.length)];
 }
 
 function calculateProgress(basicInfo: Record<string, string>, topics: Record<string, string>) {
@@ -27,12 +40,27 @@ function calculateProgress(basicInfo: Record<string, string>, topics: Record<str
   return Math.round(((basicFilled + topicFilled) / total) * 100);
 }
 
+function getNicknameInitial(nickname: string): string {
+  return nickname.charAt(0).toUpperCase();
+}
+
+const NICKNAME_COLORS = [
+  'from-primary/30 to-primary/10',
+  'from-rose-copper/30 to-rose-copper/10',
+  'from-success/30 to-success/10',
+  'from-chart-4/30 to-chart-4/10',
+];
+
+function getNicknameColor(index: number): string {
+  return NICKNAME_COLORS[index % NICKNAME_COLORS.length];
+}
+
 export default function HomePage() {
   const [characters, setCharacters] = useState<Character[]>([]);
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [newNickname, setNewNickname] = useState('');
-  const [newEmoji, setNewEmoji] = useState('👤');
+  const [quote] = useState(() => getRandomQuote());
 
   const fetchCharacters = useCallback(async () => {
     try {
@@ -58,13 +86,12 @@ export default function HomePage() {
       const res = await fetch('/api/characters', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nickname: newNickname.trim(), avatar_emoji: newEmoji }),
+        body: JSON.stringify({ nickname: newNickname.trim() }),
       });
       const json = await res.json();
       if (json.data) {
         setCharacters(prev => [json.data, ...prev]);
         setNewNickname('');
-        setNewEmoji('👤');
         setDialogOpen(false);
       } else if (json.error) {
         alert(json.error);
@@ -92,70 +119,99 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="sticky top-0 z-10 border-b border-border/50 bg-background/80 backdrop-blur-md">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4 sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-lg">
-              🎯
+      {/* Hero Section */}
+      <section className="relative overflow-hidden border-b border-border/30">
+        {/* Background Cupid illustrations */}
+        <div className="absolute inset-0 flex items-center justify-center opacity-[0.04] pointer-events-none">
+          <Image
+            src="/cupid-1.png"
+            alt=""
+            width={400}
+            height={400}
+            className="absolute -right-20 -top-10 rotate-12 scale-150"
+            priority
+          />
+          <Image
+            src="/cupid-2.png"
+            alt=""
+            width={300}
+            height={300}
+            className="absolute -left-16 bottom-0 -rotate-6 scale-125"
+            priority
+          />
+        </div>
+
+        <div className="relative mx-auto max-w-5xl px-4 py-12 sm:px-6 sm:py-16">
+          <div className="flex flex-col items-center text-center">
+            {/* Logo */}
+            <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 ring-1 ring-primary/20">
+              <Image
+                src="/cupid-2.png"
+                alt="备胎辅助器"
+                width={32}
+                height={32}
+                className="opacity-80"
+                priority
+              />
             </div>
-            <div>
-              <h1 className="text-lg font-semibold tracking-tight text-foreground">备胎辅助器</h1>
-              <p className="text-xs text-muted-foreground">社交情报管理台</p>
+            <h1 className="mb-2 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+              备胎辅助器
+            </h1>
+            <p className="mb-4 text-sm text-muted-foreground sm:text-base">
+              社交情报管理台 — 聊到就记，别让信息溜走
+            </p>
+            {/* Quote */}
+            <div className="relative mx-auto max-w-lg">
+              <div className="absolute -left-4 -top-1 text-2xl text-primary/30">&ldquo;</div>
+              <p className="px-4 text-sm leading-relaxed text-muted-foreground/80 italic">
+                {quote.text}
+              </p>
+              <div className="absolute -bottom-3 -right-2 text-2xl text-primary/30">&rdquo;</div>
             </div>
-          </div>
-          <div className="flex items-center gap-3">
-            <span className="text-xs text-muted-foreground">{characters.length}/50</span>
-            <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-              <DialogTrigger asChild>
-                <Button size="sm" className="bg-primary text-primary-foreground hover:bg-primary/90">
-                  + 新增
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="bg-card border-border">
-                <DialogHeader>
-                  <DialogTitle>新增角色</DialogTitle>
-                </DialogHeader>
-                <div className="space-y-4 pt-2">
-                  <div className="space-y-2">
-                    <Label>选择头像</Label>
-                    <div className="grid grid-cols-10 gap-1.5">
-                      {AVATAR_EMOJIS.map((emoji) => (
-                        <button
-                          key={emoji}
-                          type="button"
-                          onClick={() => setNewEmoji(emoji)}
-                          className={`flex h-9 w-9 items-center justify-center rounded-md text-lg transition-all ${
-                            newEmoji === emoji
-                              ? 'bg-primary/20 ring-2 ring-primary'
-                              : 'bg-secondary hover:bg-secondary/80'
-                          }`}
-                        >
-                          {emoji}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="nickname">昵称 / 代号</Label>
-                    <Input
-                      id="nickname"
-                      value={newNickname}
-                      onChange={(e) => setNewNickname(e.target.value)}
-                      placeholder="给对方起个代号..."
-                      className="bg-secondary border-border"
-                      onKeyDown={(e) => e.key === 'Enter' && handleCreate()}
-                    />
-                  </div>
-                  <Button onClick={handleCreate} className="w-full bg-primary text-primary-foreground hover:bg-primary/90">
-                    创建
-                  </Button>
-                </div>
-              </DialogContent>
-            </Dialog>
           </div>
         </div>
-      </header>
+      </section>
+
+      {/* Toolbar */}
+      <div className="sticky top-0 z-10 border-b border-border/50 bg-background/80 backdrop-blur-md">
+        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3 sm:px-6">
+          <div className="flex items-center gap-2">
+            <h2 className="text-sm font-medium text-foreground">我的角色</h2>
+            <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+              {characters.length}/50
+            </span>
+          </div>
+          <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+            <DialogTrigger asChild>
+              <Button size="sm" className="bg-primary text-primary-foreground hover:bg-primary/90">
+                + 新增角色
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="bg-card border-border">
+              <DialogHeader>
+                <DialogTitle>新增角色</DialogTitle>
+              </DialogHeader>
+              <div className="space-y-4 pt-2">
+                <div className="space-y-2">
+                  <Label htmlFor="nickname">昵称 / 代号</Label>
+                  <Input
+                    id="nickname"
+                    value={newNickname}
+                    onChange={(e) => setNewNickname(e.target.value)}
+                    placeholder="给对方起个代号..."
+                    className="bg-secondary border-border"
+                    onKeyDown={(e) => e.key === 'Enter' && handleCreate()}
+                    autoFocus
+                  />
+                </div>
+                <Button onClick={handleCreate} className="w-full bg-primary text-primary-foreground hover:bg-primary/90">
+                  创建
+                </Button>
+              </div>
+            </DialogContent>
+          </Dialog>
+        </div>
+      </div>
 
       {/* Main content */}
       <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
@@ -164,11 +220,18 @@ export default function HomePage() {
             <div className="text-muted-foreground">加载中...</div>
           </div>
         ) : characters.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-20 text-center">
-            <div className="mb-4 text-5xl">📋</div>
+          <div className="flex flex-col items-center justify-center py-16 text-center">
+            <Image
+              src="/cupid-1.png"
+              alt=""
+              width={120}
+              height={120}
+              className="mb-6 opacity-30"
+              priority
+            />
             <h2 className="mb-2 text-lg font-medium text-foreground">还没有角色</h2>
-            <p className="mb-6 text-sm text-muted-foreground">
-              点击「新增」开始记录你的社交情报
+            <p className="mb-6 max-w-xs text-sm text-muted-foreground">
+              勇敢迈出第一步，先给那个人起个代号吧
             </p>
             <Button
               onClick={() => setDialogOpen(true)}
@@ -179,7 +242,7 @@ export default function HomePage() {
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {characters.map((char) => {
+            {characters.map((char, index) => {
               const progress = calculateProgress(char.basic_info || {}, char.topics || {});
               const basicFilled = BASIC_INFO_FIELDS.filter(f => char.basic_info?.[f.key]?.trim()).length;
               const topicFilled = COMMON_TOPICS.filter(f => char.topics?.[f.key]?.trim()).length;
@@ -190,8 +253,8 @@ export default function HomePage() {
                     <CardContent className="p-4">
                       <div className="mb-3 flex items-start justify-between">
                         <div className="flex items-center gap-3">
-                          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-secondary text-2xl">
-                            {char.avatar_emoji}
+                          <div className={`flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br ${getNicknameColor(index)} text-base font-semibold text-foreground`}>
+                            {getNicknameInitial(char.nickname)}
                           </div>
                           <div>
                             <h3 className="font-semibold text-foreground">{char.nickname}</h3>
@@ -230,6 +293,17 @@ export default function HomePage() {
           </div>
         )}
       </main>
+
+      {/* Footer with rotating quotes */}
+      {characters.length > 0 && (
+        <footer className="border-t border-border/30 py-6">
+          <div className="mx-auto max-w-5xl px-4 text-center sm:px-6">
+            <p className="text-xs text-muted-foreground/50 italic">
+              &ldquo;{quote.text}&rdquo;
+            </p>
+          </div>
+        </footer>
+      )}
     </div>
   );
 }

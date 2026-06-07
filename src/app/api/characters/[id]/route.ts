@@ -36,7 +36,6 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
   const updateData: Record<string, unknown> = { updated_at: new Date().toISOString() };
 
   if (body.nickname !== undefined) updateData.nickname = body.nickname;
-  if (body.avatar_emoji !== undefined) updateData.avatar_emoji = body.avatar_emoji;
   if (body.basic_info !== undefined) updateData.basic_info = body.basic_info;
   if (body.topics !== undefined) updateData.topics = body.topics;
 

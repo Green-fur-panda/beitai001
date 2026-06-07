@@ -6,7 +6,7 @@ export async function GET() {
   const client = getSupabaseClient();
   const { data, error } = await client
     .from('characters')
-    .select('id, nickname, avatar_emoji, basic_info, topics, created_at, updated_at')
+    .select('id, nickname, basic_info, topics, created_at, updated_at')
     .order('updated_at', { ascending: false });
 
   if (error) {
@@ -19,7 +19,7 @@ export async function GET() {
 // POST /api/characters - create a new character
 export async function POST(request: NextRequest) {
   const body = await request.json();
-  const { nickname, avatar_emoji } = body;
+  const { nickname } = body;
 
   if (!nickname || typeof nickname !== 'string' || nickname.trim().length === 0) {
     return NextResponse.json({ error: '昵称不能为空' }, { status: 400 });
@@ -43,7 +43,6 @@ export async function POST(request: NextRequest) {
     .from('characters')
     .insert({
       nickname: nickname.trim(),
-      avatar_emoji: avatar_emoji || '👤',
       basic_info: {},
       topics: {},
     })

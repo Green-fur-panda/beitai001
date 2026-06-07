@@ -40,8 +40,6 @@ export const COMMON_TOPICS = [
   { key: "social_activities", label: "喜欢什么社交活动", placeholder: "聚会/桌游/户外..." },
   { key: "recent_happy", label: "最近有什么开心的事", placeholder: "值得开心的小事..." },
 ] as const;
-
-// Emotional state options
 export const EMOTIONAL_STATES = [
   { value: "enthusiastic", label: "热情", emoji: "🔥" },
   { value: "happy", label: "开心", emoji: "😊" },
@@ -51,9 +49,4 @@ export const EMOTIONAL_STATES = [
   { value: "ambiguous", label: "暧昧", emoji: "💕" },
 ] as const;
 
-// Avatar emoji options
-export const AVATAR_EMOJIS = [
-  "👤", "👩", "👨", "🧑", "👧", "👦", "🧒", "👱‍♀️", "👱", "🧔",
-  "👑", "🎭", "🦊", "🐱", "🐶", "🌸", "🍀", "⭐", "🌙", "💎",
-  "🎯", "🎲", "🎮", "🎵", "🎨", "🌊", "🏖️", "🎪", "🦋", "🌺",
-] as const;
+// Emotional state options

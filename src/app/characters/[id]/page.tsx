@@ -10,15 +10,12 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Separator } from '@/components/ui/separator';
-import { BASIC_INFO_FIELDS, COMMON_TOPICS, EMOTIONAL_STATES, AVATAR_EMOJIS } from '@/lib/constants';
+import { BASIC_INFO_FIELDS, COMMON_TOPICS, EMOTIONAL_STATES } from '@/lib/constants';
 
 interface Character {
   id: number;
   nickname: string;
-  avatar_emoji: string;
   basic_info: Record<string, string>;
   topics: Record<string, string>;
   created_at: string;
@@ -58,7 +55,6 @@ export default function CharacterDetailPage() {
   // Edit state
   const [editingNickname, setEditingNickname] = useState(false);
   const [nicknameValue, setNicknameValue] = useState('');
-  const [editingEmoji, setEditingEmoji] = useState(false);
 
   // Note creation
   const [newNoteContent, setNewNoteContent] = useState('');
@@ -148,22 +144,6 @@ export default function CharacterDetailPage() {
       setEditingNickname(false);
     } catch (err) {
       console.error('Failed to update nickname:', err);
-    }
-  };
-
-  // Emoji update
-  const updateEmoji = async (emoji: string) => {
-    try {
-      const res = await fetch(`/api/characters/${characterId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ avatar_emoji: emoji }),
-      });
-      const json = await res.json();
-      if (json.data) setCharacter(json.data);
-      setEditingEmoji(false);
-    } catch (err) {
-      console.error('Failed to update emoji:', err);
     }
   };
 
@@ -296,37 +276,7 @@ export default function CharacterDetailPage() {
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6"/></svg>
           </button>
 
-          {/* Emoji picker */}
-          <Dialog open={editingEmoji} onOpenChange={setEditingEmoji}>
-            <DialogTrigger asChild>
-              <button className="flex h-10 w-10 items-center justify-center rounded-xl bg-secondary text-2xl transition-colors hover:bg-secondary/80">
-                {character.avatar_emoji}
-              </button>
-            </DialogTrigger>
-            <DialogContent className="bg-card border-border">
-              <DialogHeader>
-                <DialogTitle>选择头像</DialogTitle>
-              </DialogHeader>
-              <div className="grid grid-cols-10 gap-1.5 pt-2">
-                {AVATAR_EMOJIS.map((emoji) => (
-                  <button
-                    key={emoji}
-                    type="button"
-                    onClick={() => updateEmoji(emoji)}
-                    className={`flex h-9 w-9 items-center justify-center rounded-md text-lg transition-all ${
-                      character.avatar_emoji === emoji
-                        ? 'bg-primary/20 ring-2 ring-primary'
-                        : 'bg-secondary hover:bg-secondary/80'
-                    }`}
-                  >
-                    {emoji}
-                  </button>
-                ))}
-              </div>
-            </DialogContent>
-          </Dialog>
-
-          {/* Nickname */}
+          {/* Nickname - directly editable */}
           {editingNickname ? (
             <div className="flex items-center gap-2">
               <Input
@@ -342,9 +292,13 @@ export default function CharacterDetailPage() {
           ) : (
             <button
               onClick={() => setEditingNickname(true)}
-              className="text-lg font-semibold text-foreground hover:text-primary transition-colors"
+              className="flex items-center gap-2 text-lg font-semibold text-foreground hover:text-primary transition-colors"
             >
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary/30 to-primary/10 text-sm font-semibold">
+                {character.nickname.charAt(0).toUpperCase()}
+              </span>
               {character.nickname}
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-muted-foreground"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
             </button>
           )}
         </div>
@@ -369,7 +323,7 @@ export default function CharacterDetailPage() {
               </Badge>
             </TabsTrigger>
             <TabsTrigger value="notes" className="flex-1 data-[state=active]:bg-card data-[state=active]:text-primary">
-              自定义笔记
+              趣事记录
             </TabsTrigger>
             <TabsTrigger value="daily" className="flex-1 data-[state=active]:bg-card data-[state=active]:text-primary">
               每日记录
@@ -445,7 +399,7 @@ export default function CharacterDetailPage() {
           {/* Custom Notes Tab */}
           <TabsContent value="notes" className="mt-4">
             <div className="mb-3">
-              <p className="text-xs text-muted-foreground">自由记录任何额外信息</p>
+              <p className="text-xs text-muted-foreground">你们还聊了什么有趣的事？</p>
             </div>
 
             {/* Add note */}
@@ -454,7 +408,7 @@ export default function CharacterDetailPage() {
                 <Textarea
                   value={newNoteContent}
                   onChange={(e) => setNewNoteContent(e.target.value)}
-                  placeholder="记点什么... 他们还聊了什么有趣的事？"
+                  placeholder="记点什么有趣的... 他们还聊了什么有趣的事？"
                   rows={3}
                   className="bg-secondary/30 border-border text-sm resize-none"
                 />
@@ -474,7 +428,7 @@ export default function CharacterDetailPage() {
             {/* Notes list */}
             {notes.length === 0 ? (
               <div className="py-8 text-center text-sm text-muted-foreground">
-                还没有自定义笔记
+                还没有趣事记录
               </div>
             ) : (
               <div className="space-y-2">

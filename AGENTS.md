@@ -45,7 +45,7 @@
 ### characters 表
 - `id`: serial PK
 - `nickname`: 昵称/代号
-- `avatar_emoji`: 头像 emoji
+- `avatar_emoji`: 头像 emoji（已弃用，UI 不再展示，仅数据库字段保留）
 - `basic_info`: JSONB - 15个基础信息字段（键值对）
 - `topics`: JSONB - 20个常用话题及回答（键值对）
 - 最多50条记录
@@ -53,7 +53,7 @@
 ### custom_notes 表
 - `id`: serial PK
 - `character_id`: FK -> characters (CASCADE)
-- `content`: 笔记内容
+- `content`: 趣事记录内容（你们还聊了什么有趣的事）
 
 ### daily_records 表
 - `id`: serial PK
@@ -95,9 +95,11 @@
 ## 设计风格
 
 - 暗色主题：深灰黑底 + 琥珀金强调色
-- 不使用粉色/爱心等直白恋爱符号
+- 不使用粉色/爱心等直白恋爱符号（但允许丘比特简笔画装饰）
+- 不使用头像 emoji，用昵称首字做头像
 - 卡片式布局，信息密度高
 - 已填写/未填写字段通过颜色明暗和边框样式区分
+- 首页含丘比特简笔画装饰和爱情名言警句
 - 详见 DESIGN.md
 
 ## 后续规划
