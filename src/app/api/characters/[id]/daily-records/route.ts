@@ -27,7 +27,7 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
 export async function POST(request: NextRequest, { params }: RouteParams) {
   const { id } = await params;
   const body = await request.json();
-  const { record_date, chat_progress, did_ask_back, emotional_state, notes } = body;
+  const { record_date, chat_progress, did_ask_back, did_find_topic, used_emoji, shared_photo, sent_voice, emotional_state, notes } = body;
 
   if (!record_date) {
     return NextResponse.json({ error: '日期不能为空' }, { status: 400 });
@@ -41,6 +41,10 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       record_date,
       chat_progress: chat_progress || null,
       did_ask_back: did_ask_back ?? null,
+      did_find_topic: did_find_topic ?? null,
+      used_emoji: used_emoji ?? null,
+      shared_photo: shared_photo ?? null,
+      sent_voice: sent_voice ?? null,
       emotional_state: emotional_state || null,
       notes: notes || null,
     })

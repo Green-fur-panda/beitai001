@@ -41,12 +41,34 @@ export const COMMON_TOPICS = [
   { key: "recent_happy", label: "最近有什么开心的事", placeholder: "值得开心的小事..." },
 ] as const;
 export const EMOTIONAL_STATES = [
-  { value: "enthusiastic", label: "热情", emoji: "🔥" },
-  { value: "happy", label: "开心", emoji: "😊" },
-  { value: "neutral", label: "平淡", emoji: "😐" },
-  { value: "cold", label: "冷淡", emoji: "❄️" },
-  { value: "annoyed", label: "烦躁", emoji: "😤" },
-  { value: "ambiguous", label: "暧昧", emoji: "💕" },
+  { value: "enthusiastic", label: "热情", emoji: "🔥", score: 3 },
+  { value: "happy", label: "开心", emoji: "😊", score: 1 },
+  { value: "neutral", label: "平淡", emoji: "😐", score: 0 },
+  { value: "cold", label: "冷淡", emoji: "❄️", score: -1 },
+  { value: "annoyed", label: "烦躁", emoji: "😤", score: -3 },
+  { value: "ambiguous", label: "暧昧", emoji: "💕", score: 2 },
 ] as const;
 
-// Emotional state options
+// Scoring rules
+export const SCORING = {
+  basic_info_per_field: 2,       // 每项基础信息 2分 (15项 = 30分)
+  topics_section_total: 20,      // 常用话题总分 20分
+  note_per_item: 5,              // 每条趣事 5分 (3条 = 15分)
+  note_max: 15,
+  daily_base_per_7days: 20,      // 每日记录每7天 20分
+  daily_bonus_per_7days: 10,     // 超过7天后每7天加10分
+  did_ask_back: 3,              // 反问 +3
+  did_find_topic: 2,            // 找话题 +2
+  used_emoji: 1,                // 表情包 +1
+  shared_photo: 3,              // 分享照片 +3
+  sent_voice: 2,                // 语音 +2
+} as const;
+
+// Daily interaction fields
+export const DAILY_INTERACTION_FIELDS = [
+  { key: "did_ask_back", label: "对方有反问你的信息", icon: "💬", score: SCORING.did_ask_back },
+  { key: "did_find_topic", label: "对方主动寻找话题", icon: "🎯", score: SCORING.did_find_topic },
+  { key: "used_emoji", label: "对方使用可爱表情包", icon: "😘", score: SCORING.used_emoji },
+  { key: "shared_photo", label: "对方主动分享照片", icon: "📷", score: SCORING.shared_photo },
+  { key: "sent_voice", label: "对方主动发语音信息", icon: "🎤", score: SCORING.sent_voice },
+] as const;

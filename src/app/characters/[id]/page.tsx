@@ -11,7 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { BASIC_INFO_FIELDS, COMMON_TOPICS, EMOTIONAL_STATES } from '@/lib/constants';
+import { BASIC_INFO_FIELDS, COMMON_TOPICS, EMOTIONAL_STATES, DAILY_INTERACTION_FIELDS } from '@/lib/constants';
 
 interface Character {
   id: number;
@@ -36,6 +36,10 @@ interface DailyRecord {
   record_date: string;
   chat_progress: string | null;
   did_ask_back: boolean | null;
+  did_find_topic: boolean | null;
+  used_emoji: boolean | null;
+  shared_photo: boolean | null;
+  sent_voice: boolean | null;
   emotional_state: string | null;
   notes: string | null;
   created_at: string;
@@ -64,9 +68,9 @@ export default function CharacterDetailPage() {
   // Daily record creation
   const [newRecordDate, setNewRecordDate] = useState(new Date().toISOString().split('T')[0]);
   const [newRecordProgress, setNewRecordProgress] = useState('');
-  const [newRecordAskBack, setNewRecordAskBack] = useState<string>('');
   const [newRecordEmotion, setNewRecordEmotion] = useState('');
   const [newRecordNotes, setNewRecordNotes] = useState('');
+  const [newRecordInteractions, setNewRecordInteractions] = useState<Record<string, string>>({});
 
   const fetchAll = useCallback(async () => {
     try {
@@ -201,13 +205,18 @@ export default function CharacterDetailPage() {
   const createDailyRecord = async () => {
     if (!newRecordDate) return;
     try {
+      const interactionData: Record<string, boolean | null> = {};
+      for (const field of DAILY_INTERACTION_FIELDS) {
+        const val = newRecordInteractions[field.key];
+        interactionData[field.key] = val === 'yes' ? true : val === 'no' ? false : null;
+      }
       const res = await fetch(`/api/characters/${characterId}/daily-records`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           record_date: newRecordDate,
           chat_progress: newRecordProgress || null,
-          did_ask_back: newRecordAskBack === 'yes' ? true : newRecordAskBack === 'no' ? false : null,
+          ...interactionData,
           emotional_state: newRecordEmotion || null,
           notes: newRecordNotes || null,
         }),
@@ -216,9 +225,9 @@ export default function CharacterDetailPage() {
       if (json.data) {
         setDailyRecords(prev => [json.data, ...prev]);
         setNewRecordProgress('');
-        setNewRecordAskBack('');
         setNewRecordEmotion('');
         setNewRecordNotes('');
+        setNewRecordInteractions({});
       }
     } catch (err) {
       console.error('Failed to create daily record:', err);
@@ -511,7 +520,7 @@ export default function CharacterDetailPage() {
                       <SelectContent className="bg-card border-border">
                         {EMOTIONAL_STATES.map((state) => (
                           <SelectItem key={state.value} value={state.value}>
-                            {state.emoji} {state.label}
+                            {state.emoji} {state.label} ({state.score > 0 ? '+' : ''}{state.score})
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -528,28 +537,40 @@ export default function CharacterDetailPage() {
                     className="bg-secondary/30 border-border text-sm resize-none"
                   />
                 </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">对方有反问吗？</Label>
-                    <Select value={newRecordAskBack} onValueChange={setNewRecordAskBack}>
-                      <SelectTrigger className="bg-secondary/30 border-border text-sm">
-                        <SelectValue placeholder="选择..." />
-                      </SelectTrigger>
-                      <SelectContent className="bg-card border-border">
-                        <SelectItem value="yes">有反问</SelectItem>
-                        <SelectItem value="no">没有反问</SelectItem>
-                      </SelectContent>
-                    </Select>
+                {/* Interaction signals */}
+                <div className="space-y-2">
+                  <Label className="text-xs text-muted-foreground">互动信号（记录后计入评分）</Label>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {DAILY_INTERACTION_FIELDS.map((field) => (
+                      <div key={field.key} className="flex items-center justify-between rounded-md border border-border bg-secondary/20 px-3 py-2">
+                        <span className="text-xs text-foreground">
+                          {field.icon} {field.label}
+                          <span className="ml-1 text-[10px] text-primary">+{field.score}</span>
+                        </span>
+                        <Select
+                          value={newRecordInteractions[field.key] || ''}
+                          onValueChange={(val) => setNewRecordInteractions(prev => ({ ...prev, [field.key]: val }))}
+                        >
+                          <SelectTrigger className="h-7 w-20 bg-secondary/50 border-border text-xs">
+                            <SelectValue placeholder="—" />
+                          </SelectTrigger>
+                          <SelectContent className="bg-card border-border">
+                            <SelectItem value="yes" className="text-xs">有</SelectItem>
+                            <SelectItem value="no" className="text-xs">没有</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    ))}
                   </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">备注</Label>
-                    <Input
-                      value={newRecordNotes}
-                      onChange={(e) => setNewRecordNotes(e.target.value)}
-                      placeholder="其他观察..."
-                      className="bg-secondary/30 border-border text-sm"
-                    />
-                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">备注</Label>
+                  <Input
+                    value={newRecordNotes}
+                    onChange={(e) => setNewRecordNotes(e.target.value)}
+                    placeholder="其他观察..."
+                    className="bg-secondary/30 border-border text-sm"
+                  />
                 </div>
                 <div className="flex justify-end">
                   <Button
@@ -577,23 +598,13 @@ export default function CharacterDetailPage() {
                     <Card key={record.id} className="border-border bg-card/50">
                       <CardContent className="p-3">
                         <div className="mb-2 flex items-center justify-between">
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <span className="text-sm font-medium text-primary">
                               {record.record_date}
                             </span>
                             {emotion && (
                               <Badge variant="secondary" className="bg-secondary text-xs">
                                 {emotion.emoji} {emotion.label}
-                              </Badge>
-                            )}
-                            {record.did_ask_back === true && (
-                              <Badge variant="secondary" className="bg-success/10 text-success text-xs">
-                                有反问
-                              </Badge>
-                            )}
-                            {record.did_ask_back === false && (
-                              <Badge variant="secondary" className="bg-muted text-muted-foreground text-xs">
-                                未反问
                               </Badge>
                             )}
                           </div>
@@ -603,6 +614,23 @@ export default function CharacterDetailPage() {
                           >
                             <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
                           </button>
+                        </div>
+                        {/* Interaction signals */}
+                        <div className="mb-2 flex flex-wrap gap-1.5">
+                          {DAILY_INTERACTION_FIELDS.map((field) => {
+                            const val = record[field.key as keyof DailyRecord];
+                            if (val === true) return (
+                              <Badge key={field.key} variant="secondary" className="bg-success/10 text-success text-[11px]">
+                                {field.icon} {field.label}
+                              </Badge>
+                            );
+                            if (val === false) return (
+                              <Badge key={field.key} variant="secondary" className="bg-muted text-muted-foreground text-[11px]">
+                                未{field.label.replace('对方', '').replace('主动', '')}
+                              </Badge>
+                            );
+                            return null;
+                          })}
                         </div>
                         {record.chat_progress && (
                           <p className="mb-1.5 text-sm text-foreground whitespace-pre-wrap">{record.chat_progress}</p>

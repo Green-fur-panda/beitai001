@@ -1,34 +1,61 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
-import { BASIC_INFO_FIELDS, COMMON_TOPICS } from '@/lib/constants';
+import { BASIC_INFO_FIELDS, COMMON_TOPICS, SCORING, EMOTIONAL_STATES } from '@/lib/constants';
+
+interface DailyRecordRow {
+  character_id: number;
+  did_ask_back: boolean | null;
+  did_find_topic: boolean | null;
+  used_emoji: boolean | null;
+  shared_photo: boolean | null;
+  sent_voice: boolean | null;
+  emotional_state: string | null;
+}
 
 function calculateScore(
   basicInfo: Record<string, string>,
   topics: Record<string, string>,
   noteCount: number,
-  dailyRecordCount: number
+  dailyRecordCount: number,
+  dailyRecords: DailyRecordRow[]
 ): number {
-  // Base score: 100 points total when fully filled
-  // 基础信息: 40 points (15 fields, each ~2.67 points)
+  // 基础信息: 2分/项 × 15项 = 30分
   const basicFilled = BASIC_INFO_FIELDS.filter(f => basicInfo?.[f.key]?.trim()).length;
-  const basicScore = Math.round((basicFilled / BASIC_INFO_FIELDS.length) * 40);
+  const basicScore = basicFilled * SCORING.basic_info_per_field;
 
-  // 常用话题: 25 points (20 topics, each 1.25 points)
+  // 常用话题: 总分20分，按比例计算
   const topicFilled = COMMON_TOPICS.filter(f => topics?.[f.key]?.trim()).length;
-  const topicScore = Math.round((topicFilled / COMMON_TOPICS.length) * 25);
+  const topicScore = Math.round((topicFilled / COMMON_TOPICS.length) * SCORING.topics_section_total);
 
-  // 趣事记录: 15 points (3 notes = full score, each note = 5 points)
-  const noteScore = Math.min(15, noteCount * 5);
+  // 趣事记录: 每条5分，3条满分15分
+  const noteScore = Math.min(SCORING.note_max, noteCount * SCORING.note_per_item);
 
-  // 每日记录: 20 points (7 days = full score, each day ≈ 2.86 points)
-  const dailyBaseScore = Math.min(20, Math.round((dailyRecordCount / 7) * 20));
+  // 每日记录基础: 每7天20分
+  const dailyBaseScore = Math.min(
+    Math.floor(dailyRecordCount / 7) * SCORING.daily_base_per_7days + 
+    Math.min(SCORING.daily_base_per_7days, Math.round((dailyRecordCount % 7) / 7 * SCORING.daily_base_per_7days)),
+    dailyRecordCount >= 7 ? SCORING.daily_base_per_7days : Math.round((dailyRecordCount / 7) * SCORING.daily_base_per_7days)
+  );
+  // Simplified: 7天=20分，按天数比例
+  const dailyBase = Math.round((dailyRecordCount / 7) * SCORING.daily_base_per_7days);
 
-  const baseScore = basicScore + topicScore + noteScore + dailyBaseScore;
+  // 每日互动加分（反问、找话题、表情包、照片、语音）
+  let interactionScore = 0;
+  for (const record of dailyRecords) {
+    if (record.did_ask_back) interactionScore += SCORING.did_ask_back;
+    if (record.did_find_topic) interactionScore += SCORING.did_find_topic;
+    if (record.used_emoji) interactionScore += SCORING.used_emoji;
+    if (record.shared_photo) interactionScore += SCORING.shared_photo;
+    if (record.sent_voice) interactionScore += SCORING.sent_voice;
+    // 情绪状态加分
+    const emotion = EMOTIONAL_STATES.find(e => e.value === record.emotional_state);
+    if (emotion) interactionScore += emotion.score;
+  }
 
-  // Bonus: every 7 days of daily records beyond the first 7 adds 10 points
-  const dailyBonus = dailyRecordCount > 7 ? Math.floor((dailyRecordCount - 7) / 7) * 10 : 0;
+  // 每日记录7天周期加分
+  const dailyBonus = dailyRecordCount > 7 ? Math.floor((dailyRecordCount - 7) / 7) * SCORING.daily_bonus_per_7days : 0;
 
-  return baseScore + dailyBonus;
+  return basicScore + topicScore + noteScore + dailyBase + interactionScore + dailyBonus;
 }
 
 // GET /api/characters - list all characters with scores
@@ -43,14 +70,15 @@ export async function GET() {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  // Fetch note counts and daily record counts for all characters
+  // Fetch note counts and full daily records for scoring
   const [notesRes, recordsRes] = await Promise.all([
     client.from('custom_notes').select('character_id'),
-    client.from('daily_records').select('character_id'),
+    client.from('daily_records').select('character_id, did_ask_back, did_find_topic, used_emoji, shared_photo, sent_voice, emotional_state'),
   ]);
 
   const noteCounts = new Map<number, number>();
   const recordCounts = new Map<number, number>();
+  const recordsByChar = new Map<number, DailyRecordRow[]>();
 
   if (notesRes.data) {
     for (const n of notesRes.data) {
@@ -60,6 +88,8 @@ export async function GET() {
   if (recordsRes.data) {
     for (const r of recordsRes.data) {
       recordCounts.set(r.character_id, (recordCounts.get(r.character_id) || 0) + 1);
+      if (!recordsByChar.has(r.character_id)) recordsByChar.set(r.character_id, []);
+      recordsByChar.get(r.character_id)!.push(r as DailyRecordRow);
     }
   }
 
@@ -70,7 +100,8 @@ export async function GET() {
       char.basic_info || {},
       char.topics || {},
       noteCounts.get(char.id) || 0,
-      recordCounts.get(char.id) || 0
+      recordCounts.get(char.id) || 0,
+      recordsByChar.get(char.id) || []
     ),
   }));
 

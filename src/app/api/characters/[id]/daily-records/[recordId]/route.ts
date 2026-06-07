@@ -16,6 +16,10 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
   if (body.record_date !== undefined) updateData.record_date = body.record_date;
   if (body.chat_progress !== undefined) updateData.chat_progress = body.chat_progress;
   if (body.did_ask_back !== undefined) updateData.did_ask_back = body.did_ask_back;
+  if (body.did_find_topic !== undefined) updateData.did_find_topic = body.did_find_topic;
+  if (body.used_emoji !== undefined) updateData.used_emoji = body.used_emoji;
+  if (body.shared_photo !== undefined) updateData.shared_photo = body.shared_photo;
+  if (body.sent_voice !== undefined) updateData.sent_voice = body.sent_voice;
   if (body.emotional_state !== undefined) updateData.emotional_state = body.emotional_state;
   if (body.notes !== undefined) updateData.notes = body.notes;
 
