@@ -266,6 +266,8 @@ export default function HomePage() {
     );
   }
 
+  const hasData = characters.length > 0;
+
   return (
     <div className="min-h-screen bg-background">
       {/* Hero Section */}
@@ -314,6 +316,17 @@ export default function HomePage() {
               </p>
               <div className="absolute -bottom-3 -right-2 text-2xl text-primary/30">&rdquo;</div>
             </div>
+
+            {/* Hero CTA - prominent for new visitors */}
+            {!hasData && !loading && (
+              <Button
+                onClick={() => setDialogOpen(true)}
+                className="mt-6 bg-primary text-primary-foreground hover:bg-primary/90 px-8 py-5 text-base font-semibold shadow-lg shadow-primary/20 hover:shadow-primary/30 transition-all"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mr-2"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+                立即创建第一个目标
+              </Button>
+            )}
           </div>
         </div>
       </section>
@@ -388,25 +401,76 @@ export default function HomePage() {
             <div className="text-muted-foreground">加载中...</div>
           </div>
         ) : characters.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 text-center">
-            <Image
-              src="/cupid-1.png"
-              alt=""
-              width={120}
-              height={120}
-              className="mb-6 opacity-30"
-              priority
-            />
-            <h2 className="mb-2 text-lg font-medium text-foreground">还没有目标</h2>
-            <p className="mb-6 max-w-xs text-sm text-muted-foreground">
-              勇敢迈出第一步，先给那个人起个代号吧
-            </p>
-            <Button
-              onClick={() => setDialogOpen(true)}
-              className="bg-primary text-primary-foreground hover:bg-primary/90"
-            >
-              + 新增目标
-            </Button>
+          /* Onboarding guide for new users */
+          <div className="flex flex-col items-center py-8">
+            {/* Step-by-step feature intro */}
+            <div className="w-full max-w-2xl space-y-4">
+              <h2 className="text-center text-lg font-semibold text-foreground mb-6">
+                三步开始你的情报管理
+              </h2>
+
+              {/* Step 1 */}
+              <div className="flex gap-4 rounded-xl border border-border/60 bg-card/80 p-5 transition-all hover:border-primary/30">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary font-bold text-lg">
+                  1
+                </div>
+                <div className="flex-1">
+                  <h3 className="text-sm font-semibold text-foreground mb-1">创建目标，起个代号</h3>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    给你正在接触的那个人起一个代号，比如「小美」「咖啡师」「周六那谁」。最多同时追踪 50 个目标。
+                  </p>
+                </div>
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-secondary text-muted-foreground">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
+                </div>
+              </div>
+
+              {/* Step 2 */}
+              <div className="flex gap-4 rounded-xl border border-border/60 bg-card/80 p-5 transition-all hover:border-primary/30">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary font-bold text-lg">
+                  2
+                </div>
+                <div className="flex-1">
+                  <h3 className="text-sm font-semibold text-foreground mb-1">收集情报，记录细节</h3>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    15 项基础信息、20 个常用话题、趣事记录——聊到什么就记什么，下次聊天不再词穷。
+                  </p>
+                </div>
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-secondary text-muted-foreground">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg>
+                </div>
+              </div>
+
+              {/* Step 3 */}
+              <div className="flex gap-4 rounded-xl border border-border/60 bg-card/80 p-5 transition-all hover:border-primary/30">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary font-bold text-lg">
+                  3
+                </div>
+                <div className="flex-1">
+                  <h3 className="text-sm font-semibold text-foreground mb-1">每日追踪，分析进度</h3>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    每天记录聊天进度和互动信号（反问、找话题、表情包、分享照片、语音），系统自动评分，告诉你该不该继续。
+                  </p>
+                </div>
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-secondary text-muted-foreground">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                </div>
+              </div>
+
+              {/* CTA at bottom of onboarding */}
+              <div className="pt-4 text-center">
+                <Button
+                  onClick={() => setDialogOpen(true)}
+                  className="bg-primary text-primary-foreground hover:bg-primary/90 px-10 py-5 text-base font-semibold shadow-lg shadow-primary/20"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mr-2"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+                  开始使用，完全免费
+                </Button>
+                <p className="mt-3 text-xs text-muted-foreground">
+                  无需注册即可使用 · 注册后数据云端同步
+                </p>
+              </div>
+            </div>
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -474,12 +538,28 @@ export default function HomePage() {
                 </Link>
               );
             })}
+
+            {/* Add new target card at the end of the grid */}
+            <button
+              onClick={() => setDialogOpen(true)}
+              className="group flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-border/60 bg-card/30 p-8 transition-all duration-200 hover:border-primary/40 hover:bg-card/60"
+            >
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-secondary text-muted-foreground transition-colors group-hover:bg-primary/10 group-hover:text-primary">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+              </div>
+              <p className="mt-3 text-sm font-medium text-muted-foreground group-hover:text-foreground transition-colors">
+                新增目标
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground/60">
+                给那个人起个代号
+              </p>
+            </button>
           </div>
         )}
       </main>
 
       {/* Footer */}
-      {characters.length > 0 && (
+      {hasData && (
         <footer className="border-t border-border/30 py-6">
           <div className="mx-auto max-w-5xl px-4 text-center sm:px-6">
             <p className="text-xs text-muted-foreground/50 italic">
