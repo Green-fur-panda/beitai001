@@ -255,7 +255,7 @@ export default function CharacterDetailPage() {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-background">
         <div className="mb-4 text-5xl">🔍</div>
-        <h2 className="mb-2 text-lg font-medium">角色不存在</h2>
+        <h2 className="mb-2 text-lg font-medium">目标不存在</h2>
         <Link href="/" className="text-sm text-primary hover:underline">返回首页</Link>
       </div>
     );

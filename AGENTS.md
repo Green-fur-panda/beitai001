@@ -2,7 +2,7 @@
 
 ## 项目概览
 
-**备胎辅助器** - 约会聊天进度追踪应用。帮助用户记录和管理与多个对象的聊天进度、个人信息和每日互动状态。
+**备胎辅助器** - 约会聊天进度追踪应用。帮助用户记录和管理与多个目标的聊天进度、个人信息和每日互动状态。
 
 ## 版本技术栈
 
@@ -20,14 +20,14 @@
 ├── scripts/                # 构建与启动脚本
 ├── src/
 │   ├── app/                # 页面路由与布局
-│   │   ├── api/characters/ # 角色 CRUD API
-│   │   │   └── [id]/       # 角色详情/更新/删除
-│   │   │       ├── notes/  # 自定义笔记 CRUD
+│   │   ├── api/characters/ # 目标 CRUD API
+│   │   │   └── [id]/       # 目标详情/更新/删除
+│   │   │       ├── notes/  # 趣事记录 CRUD
 │   │   │       └── daily-records/ # 每日记录 CRUD
-│   │   ├── characters/[id]/ # 角色详情页
+│   │   ├── characters/[id]/ # 目标详情页
 │   │   ├── globals.css     # 全局样式（暗色主题）
 │   │   ├── layout.tsx      # 根布局
-│   │   └── page.tsx        # 首页（角色列表）
+│   │   └── page.tsx        # 首页（目标列表）
 │   ├── components/ui/      # Shadcn UI 组件库
 │   ├── hooks/              # 自定义 Hooks
 │   ├── lib/
@@ -64,15 +64,26 @@
 - `emotional_state`: 情绪状态
 - `notes`: 备注
 
+## 评分算法
+
+进度评分满分100+分，计算规则：
+- **基础信息**（15字段）：满分40分，按填写比例计算
+- **常用话题**（20话题）：满分25分，按填写比例计算
+- **趣事记录**：有至少1条=15分
+- **每日记录基础**：有至少1条=20分
+- **每日记录加分**：每满7天加10分（无上限）
+
+等级标签：0-19=尚未起步，20-49=初有眉目，50-79=稳步推进，80+=情报高手
+
 ## API 路由
 
 | 路由 | 方法 | 功能 |
 |------|------|------|
-| /api/characters | GET | 获取角色列表 |
-| /api/characters | POST | 创建角色 |
-| /api/characters/[id] | GET/PUT/DELETE | 角色详情/更新/删除 |
-| /api/characters/[id]/notes | GET/POST | 笔记列表/创建 |
-| /api/characters/[id]/notes/[noteId] | PUT/DELETE | 笔记更新/删除 |
+| /api/characters | GET | 获取目标列表（含进度评分） |
+| /api/characters | POST | 创建目标 |
+| /api/characters/[id] | GET/PUT/DELETE | 目标详情/更新/删除 |
+| /api/characters/[id]/notes | GET/POST | 趣事记录列表/创建 |
+| /api/characters/[id]/notes/[noteId] | PUT/DELETE | 趣事记录更新/删除 |
 | /api/characters/[id]/daily-records | GET/POST | 每日记录列表/创建 |
 | /api/characters/[id]/daily-records/[recordId] | PUT/DELETE | 记录更新/删除 |
 
@@ -91,6 +102,7 @@
 - 所有 Supabase 调用检查 `{ data, error }`，遇到 error 必须 throw
 - `.delete()` 和 `.update()` 必须带 filter
 - 不要删除或修改 health_check 系统表
+- UI 文案统一使用"目标"而非"角色"
 
 ## 设计风格
 
@@ -100,6 +112,7 @@
 - 卡片式布局，信息密度高
 - 已填写/未填写字段通过颜色明暗和边框样式区分
 - 首页含丘比特简笔画装饰和爱情名言警句
+- 每张目标卡片展示进度评分和等级标签
 - 详见 DESIGN.md
 
 ## 后续规划

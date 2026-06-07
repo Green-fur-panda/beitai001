@@ -16,6 +16,7 @@ interface Character {
   nickname: string;
   basic_info: Record<string, string>;
   topics: Record<string, string>;
+  score: number;
   created_at: string;
   updated_at: string;
 }
@@ -53,6 +54,20 @@ const NICKNAME_COLORS = [
 
 function getNicknameColor(index: number): string {
   return NICKNAME_COLORS[index % NICKNAME_COLORS.length];
+}
+
+function getScoreColor(score: number): string {
+  if (score >= 80) return 'text-success';
+  if (score >= 50) return 'text-primary';
+  if (score >= 20) return 'text-amber-400';
+  return 'text-muted-foreground';
+}
+
+function getScoreLabel(score: number): string {
+  if (score >= 80) return '情报高手';
+  if (score >= 50) return '稳步推进';
+  if (score >= 20) return '初有眉目';
+  return '尚未起步';
 }
 
 export default function HomePage() {
@@ -104,7 +119,7 @@ export default function HomePage() {
   const handleDelete = async (id: number, e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!confirm('确定要删除这个角色吗？所有相关数据将被清除。')) return;
+    if (!confirm('确定要删除这个目标吗？所有相关数据将被清除。')) return;
 
     try {
       const res = await fetch(`/api/characters/${id}`, { method: 'DELETE' });
@@ -176,7 +191,7 @@ export default function HomePage() {
       <div className="sticky top-0 z-10 border-b border-border/50 bg-background/80 backdrop-blur-md">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3 sm:px-6">
           <div className="flex items-center gap-2">
-            <h2 className="text-sm font-medium text-foreground">我的角色</h2>
+            <h2 className="text-sm font-medium text-foreground">我的目标</h2>
             <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
               {characters.length}/50
             </span>
@@ -184,12 +199,12 @@ export default function HomePage() {
           <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
             <DialogTrigger asChild>
               <Button size="sm" className="bg-primary text-primary-foreground hover:bg-primary/90">
-                + 新增角色
+                + 新增目标
               </Button>
             </DialogTrigger>
             <DialogContent className="bg-card border-border">
               <DialogHeader>
-                <DialogTitle>新增角色</DialogTitle>
+                <DialogTitle>新增目标</DialogTitle>
               </DialogHeader>
               <div className="space-y-4 pt-2">
                 <div className="space-y-2">
@@ -229,7 +244,7 @@ export default function HomePage() {
               className="mb-6 opacity-30"
               priority
             />
-            <h2 className="mb-2 text-lg font-medium text-foreground">还没有角色</h2>
+            <h2 className="mb-2 text-lg font-medium text-foreground">还没有目标</h2>
             <p className="mb-6 max-w-xs text-sm text-muted-foreground">
               勇敢迈出第一步，先给那个人起个代号吧
             </p>
@@ -237,7 +252,7 @@ export default function HomePage() {
               onClick={() => setDialogOpen(true)}
               className="bg-primary text-primary-foreground hover:bg-primary/90"
             >
-              + 新增角色
+              + 新增目标
             </Button>
           </div>
         ) : (
@@ -246,6 +261,7 @@ export default function HomePage() {
               const progress = calculateProgress(char.basic_info || {}, char.topics || {});
               const basicFilled = BASIC_INFO_FIELDS.filter(f => char.basic_info?.[f.key]?.trim()).length;
               const topicFilled = COMMON_TOPICS.filter(f => char.topics?.[f.key]?.trim()).length;
+              const score = char.score || 0;
 
               return (
                 <Link key={char.id} href={`/characters/${char.id}`}>
@@ -272,6 +288,26 @@ export default function HomePage() {
                           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
                         </button>
                       </div>
+
+                      {/* Score display */}
+                      <div className="mb-3 flex items-center justify-between rounded-lg bg-secondary/50 px-3 py-2">
+                        <div>
+                          <p className="text-[10px] text-muted-foreground">进度评分</p>
+                          <p className={`text-lg font-bold ${getScoreColor(score)}`}>
+                            {score}
+                            <span className="ml-0.5 text-xs font-normal text-muted-foreground">分</span>
+                          </p>
+                        </div>
+                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                          score >= 80 ? 'bg-success/10 text-success' :
+                          score >= 50 ? 'bg-primary/10 text-primary' :
+                          score >= 20 ? 'bg-amber-500/10 text-amber-400' :
+                          'bg-secondary text-muted-foreground'
+                        }`}>
+                          {getScoreLabel(score)}
+                        </span>
+                      </div>
+
                       <div className="space-y-2">
                         <div className="flex items-center justify-between text-xs">
                           <span className="text-muted-foreground">情报完成度</span>
