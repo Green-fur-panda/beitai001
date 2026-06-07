@@ -8,25 +8,25 @@ function calculateScore(
   noteCount: number,
   dailyRecordCount: number
 ): number {
-  // Base score: 100 points total
-  // 基础信息: 40 points (15 fields)
+  // Base score: 100 points total when fully filled
+  // 基础信息: 40 points (15 fields, each ~2.67 points)
   const basicFilled = BASIC_INFO_FIELDS.filter(f => basicInfo?.[f.key]?.trim()).length;
   const basicScore = Math.round((basicFilled / BASIC_INFO_FIELDS.length) * 40);
 
-  // 常用话题: 25 points (20 topics)
+  // 常用话题: 25 points (20 topics, each 1.25 points)
   const topicFilled = COMMON_TOPICS.filter(f => topics?.[f.key]?.trim()).length;
   const topicScore = Math.round((topicFilled / COMMON_TOPICS.length) * 25);
 
-  // 趣事记录: 15 points (has at least 1 note)
-  const noteScore = noteCount > 0 ? 15 : 0;
+  // 趣事记录: 15 points (3 notes = full score, each note = 5 points)
+  const noteScore = Math.min(15, noteCount * 5);
 
-  // 每日记录基础: 20 points (has at least 1 record)
-  const dailyBaseScore = dailyRecordCount > 0 ? 20 : 0;
+  // 每日记录: 20 points (7 days = full score, each day ≈ 2.86 points)
+  const dailyBaseScore = Math.min(20, Math.round((dailyRecordCount / 7) * 20));
 
   const baseScore = basicScore + topicScore + noteScore + dailyBaseScore;
 
-  // Bonus: every 7 days of daily records adds 10 points
-  const dailyBonus = Math.floor(dailyRecordCount / 7) * 10;
+  // Bonus: every 7 days of daily records beyond the first 7 adds 10 points
+  const dailyBonus = dailyRecordCount > 7 ? Math.floor((dailyRecordCount - 7) / 7) * 10 : 0;
 
   return baseScore + dailyBonus;
 }
