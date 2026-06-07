@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -11,7 +11,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { BASIC_INFO_FIELDS, COMMON_TOPICS } from '@/lib/constants';
-import { authFetch, requireAuth, logout } from '@/lib/auth-helpers';
+import { authFetch, requireAuth, logout, getUsageStartTime, wasLoginPromptShown, markLoginPromptShown } from '@/lib/auth-helpers';
+import * as localStore from '@/lib/local-store';
 import { useSupabaseConfig } from '@/lib/supabase-config-inject';
 
 interface Character {
@@ -94,58 +95,98 @@ export default function HomePage() {
   const [userEmail, setUserEmail] = useState('');
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
+  // Auth mode: 'checking' | 'anonymous' | 'authenticated'
+  const [authMode, setAuthMode] = useState<'checking' | 'anonymous' | 'authenticated'>('checking');
+  const [showLoginPrompt, setShowLoginPrompt] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Check auth on mount
   useEffect(() => {
     if (configLoading) return;
-    const checkAuth = async () => {
+    const check = async () => {
       const user = await requireAuth();
-      if (!user) {
-        router.replace('/login');
-        return;
+      if (user) {
+        setAuthMode('authenticated');
+        setUserEmail(user.email);
+      } else {
+        setAuthMode('anonymous');
       }
-      setUserEmail(user.email);
     };
-    checkAuth();
-  }, [configLoading, router]);
+    check();
+  }, [configLoading]);
 
+  // 5-minute login prompt timer for anonymous users
+  useEffect(() => {
+    if (authMode !== 'anonymous') return;
+    if (wasLoginPromptShown()) return;
+
+    const startTime = getUsageStartTime();
+    const elapsed = Date.now() - startTime;
+    const remaining = Math.max(0, 5 * 60 * 1000 - elapsed);
+
+    timerRef.current = setTimeout(() => {
+      setShowLoginPrompt(true);
+      markLoginPromptShown();
+    }, remaining);
+
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, [authMode]);
+
+  // Fetch data based on auth mode
   const fetchCharacters = useCallback(async () => {
+    if (authMode === 'checking') return;
+
     try {
-      const res = await authFetch('/api/characters');
-      if (res.status === 401) {
-        router.replace('/login');
-        return;
-      }
-      const json = await res.json();
-      if (json.data) {
-        setCharacters(json.data);
+      if (authMode === 'authenticated') {
+        const res = await authFetch('/api/characters');
+        if (res.status === 401) {
+          setAuthMode('anonymous');
+          // Fallback to local data
+          const localChars = localStore.getLocalCharacters();
+          setCharacters(localChars);
+          return;
+        }
+        const json = await res.json();
+        if (json.data) setCharacters(json.data);
+      } else {
+        // Anonymous mode - use localStorage
+        const localChars = localStore.getLocalCharacters();
+        setCharacters(localChars);
       }
     } catch (err) {
       console.error('Failed to fetch characters:', err);
     } finally {
       setLoading(false);
     }
-  }, [router]);
+  }, [authMode]);
 
   useEffect(() => {
-    if (configLoading) return;
     fetchCharacters();
-  }, [fetchCharacters, configLoading]);
+  }, [fetchCharacters]);
 
   const handleCreate = async () => {
     if (!newNickname.trim()) return;
     try {
-      const res = await authFetch('/api/characters', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nickname: newNickname.trim() }),
-      });
-      const json = await res.json();
-      if (json.data) {
-        setCharacters(prev => [json.data, ...prev]);
-        setNewNickname('');
-        setDialogOpen(false);
-      } else if (json.error) {
-        alert(json.error);
+      if (authMode === 'authenticated') {
+        const res = await authFetch('/api/characters', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nickname: newNickname.trim() }),
+        });
+        const json = await res.json();
+        if (json.data) {
+          setCharacters(prev => [json.data, ...prev]);
+        } else if (json.error) {
+          alert(json.error);
+        }
+      } else {
+        const newChar = localStore.createLocalCharacter(newNickname.trim());
+        setCharacters(prev => [{ ...newChar, score: 0 }, ...prev]);
       }
+      setNewNickname('');
+      setDialogOpen(false);
     } catch (err) {
       console.error('Failed to create character:', err);
     }
@@ -157,9 +198,14 @@ export default function HomePage() {
     if (!confirm('确定要删除这个目标吗？所有相关数据将被清除。')) return;
 
     try {
-      const res = await authFetch(`/api/characters/${id}`, { method: 'DELETE' });
-      const json = await res.json();
-      if (json.success) {
+      if (authMode === 'authenticated') {
+        const res = await authFetch(`/api/characters/${id}`, { method: 'DELETE' });
+        const json = await res.json();
+        if (json.success) {
+          setCharacters(prev => prev.filter(c => c.id !== id));
+        }
+      } else {
+        localStore.deleteLocalCharacter(id);
         setCharacters(prev => prev.filter(c => c.id !== id));
       }
     } catch (err) {
@@ -176,7 +222,22 @@ export default function HomePage() {
     await logout(router);
   };
 
-  if (configLoading) {
+  // Handle successful login from prompt
+  const handleLoginSuccess = () => {
+    setShowLoginPrompt(false);
+    setAuthMode('authenticated');
+    // Re-fetch from server (now includes migrated data)
+    setLoading(true);
+    // Small delay to let migration complete
+    setTimeout(() => {
+      requireAuth().then(user => {
+        if (user) setUserEmail(user.email);
+      });
+      fetchCharacters();
+    }, 500);
+  };
+
+  if (configLoading || authMode === 'checking') {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="text-muted-foreground">加载中...</div>
@@ -188,7 +249,6 @@ export default function HomePage() {
     <div className="min-h-screen bg-background">
       {/* Hero Section */}
       <section className="relative overflow-hidden border-b border-border/30">
-        {/* Background Cupid illustrations */}
         <div className="absolute inset-0 flex items-center justify-center opacity-[0.04] pointer-events-none">
           <Image
             src="/cupid-1.png"
@@ -210,11 +270,10 @@ export default function HomePage() {
 
         <div className="relative mx-auto max-w-5xl px-4 py-12 sm:px-6 sm:py-16">
           <div className="flex flex-col items-center text-center">
-            {/* Logo */}
             <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 ring-1 ring-primary/20">
               <Image
                 src="/cupid-2.png"
-                alt="备胎辅助器"
+                alt="舔狗辅助器"
                 width={32}
                 height={32}
                 className="opacity-80"
@@ -222,12 +281,11 @@ export default function HomePage() {
               />
             </div>
             <h1 className="mb-2 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-              备胎辅助器
+              舔狗辅助器
             </h1>
             <p className="mb-4 text-sm text-muted-foreground sm:text-base">
               社交情报管理台 — 聊到就记，别让信息溜走
             </p>
-            {/* Quote */}
             <div className="relative mx-auto max-w-lg">
               <div className="absolute -left-4 -top-1 text-2xl text-primary/30">&ldquo;</div>
               <p className="px-4 text-sm leading-relaxed text-muted-foreground/80 italic">
@@ -249,17 +307,26 @@ export default function HomePage() {
             </span>
           </div>
           <div className="flex items-center gap-3">
-            {/* User info & Logout */}
-            <div className="flex items-center gap-2">
-              <span className="hidden sm:inline text-xs text-muted-foreground">{userEmail}</span>
+            {authMode === 'authenticated' && (
+              <div className="flex items-center gap-2">
+                <span className="hidden sm:inline text-xs text-muted-foreground">{userEmail}</span>
+                <button
+                  onClick={handleLogout}
+                  className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                  title="退出登录"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                </button>
+              </div>
+            )}
+            {authMode === 'anonymous' && (
               <button
-                onClick={handleLogout}
-                className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                title="退出登录"
+                onClick={() => setShowLoginPrompt(true)}
+                className="rounded-md px-2.5 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-primary/10 border border-primary/20"
               >
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                登录同步
               </button>
-            </div>
+            )}
             <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
               <DialogTrigger asChild>
                 <Button size="sm" className="bg-primary text-primary-foreground hover:bg-primary/90">
@@ -390,7 +457,7 @@ export default function HomePage() {
         )}
       </main>
 
-      {/* Footer with rotating quotes */}
+      {/* Footer */}
       {characters.length > 0 && (
         <footer className="border-t border-border/30 py-6">
           <div className="mx-auto max-w-5xl px-4 text-center sm:px-6">
@@ -425,6 +492,114 @@ export default function HomePage() {
           </div>
         </div>
       )}
+
+      {/* Login prompt after 5 minutes */}
+      {showLoginPrompt && (
+        <LoginPromptModal
+          onClose={() => setShowLoginPrompt(false)}
+          onSuccess={handleLoginSuccess}
+        />
+      )}
+    </div>
+  );
+}
+
+// Inline login prompt modal component
+function LoginPromptModal({ onClose, onSuccess }: { onClose: () => void; onSuccess: () => void }) {
+  const [isSignUp, setIsSignUp] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleSubmit = async () => {
+    if (!email.trim() || !password.trim()) {
+      setError('请填写邮箱和密码');
+      return;
+    }
+    setSubmitting(true);
+    setError('');
+
+    try {
+      const { getSupabaseBrowserClientWithRetry } = await import('@/lib/supabase-browser');
+      const supabase = await getSupabaseBrowserClientWithRetry();
+      const result = isSignUp
+        ? await supabase.auth.signUp({ email: email.trim(), password })
+        : await supabase.auth.signInWithPassword({ email: email.trim(), password });
+
+      if (result.error) {
+        setError(result.error.message);
+        return;
+      }
+
+      // Migrate local data
+      const { migrateLocalDataToServer, hasLocalData } = await import('@/lib/local-store');
+      if (hasLocalData()) {
+        await migrateLocalDataToServer();
+      }
+
+      onSuccess();
+    } catch (err) {
+      setError('网络错误，请重试');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+      <div className="mx-4 w-full max-w-sm rounded-xl border border-border bg-card p-6">
+        <div className="mb-4 flex items-center justify-between">
+          <h3 className="text-lg font-medium text-foreground">
+            {isSignUp ? '注册账号' : '登录账号'}
+          </h3>
+          <button onClick={onClose} className="rounded-md p-1 text-muted-foreground hover:bg-secondary hover:text-foreground">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+
+        <p className="mb-4 text-sm text-muted-foreground">
+          注册后数据自动同步到云端，换设备也不丢失
+        </p>
+
+        <div className="space-y-3">
+          <div className="space-y-1.5">
+            <Label className="text-xs">邮箱</Label>
+            <Input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="your@email.com"
+              className="bg-secondary border-border text-sm"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-xs">密码</Label>
+            <Input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="至少6位"
+              className="bg-secondary border-border text-sm"
+              onKeyDown={(e) => e.key === 'Enter' && handleSubmit()}
+            />
+          </div>
+          {error && <p className="text-xs text-destructive">{error}</p>}
+          <Button
+            onClick={handleSubmit}
+            disabled={submitting}
+            className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
+          >
+            {submitting ? '处理中...' : isSignUp ? '注册并同步' : '登录并同步'}
+          </Button>
+          <button
+            onClick={() => { setIsSignUp(!isSignUp); setError(''); }}
+            className="w-full text-center text-xs text-muted-foreground hover:text-foreground"
+          >
+            {isSignUp ? '已有账号？去登录' : '没有账号？去注册'}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

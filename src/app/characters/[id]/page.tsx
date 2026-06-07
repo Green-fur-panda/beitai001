@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { BASIC_INFO_FIELDS, COMMON_TOPICS, EMOTIONAL_STATES, DAILY_INTERACTION_FIELDS } from '@/lib/constants';
 import { authFetch, requireAuth } from '@/lib/auth-helpers';
+import * as localStore from '@/lib/local-store';
 import { useSupabaseConfig } from '@/lib/supabase-config-inject';
 
 interface Character {
@@ -20,6 +21,7 @@ interface Character {
   nickname: string;
   basic_info: Record<string, string>;
   topics: Record<string, string>;
+  score?: number;
   created_at: string;
   updated_at: string;
 }
@@ -75,55 +77,77 @@ export default function CharacterDetailPage() {
   const [newRecordInteractions, setNewRecordInteractions] = useState<Record<string, string>>({});
 
   const { isLoading: configLoading } = useSupabaseConfig();
+  const [authMode, setAuthMode] = useState<'checking' | 'anonymous' | 'authenticated'>('checking');
 
   useEffect(() => {
     if (configLoading) return;
     requireAuth().then(user => {
-      if (!user) router.replace('/login');
+      setAuthMode(user ? 'authenticated' : 'anonymous');
     });
-  }, [configLoading, router]);
+  }, [configLoading]);
 
-  const fetchAll = useCallback(async () => {
+  const fetchData = useCallback(async () => {
+    if (authMode === 'checking') return;
     try {
-      const [charRes, notesRes, recordsRes] = await Promise.all([
-        authFetch(`/api/characters/${characterId}`),
-        authFetch(`/api/characters/${characterId}/notes`),
-        authFetch(`/api/characters/${characterId}/daily-records`),
-      ]);
-      const charJson = await charRes.json();
-      const notesJson = await notesRes.json();
-      const recordsJson = await recordsRes.json();
+      if (authMode === 'authenticated') {
+        const [charRes, notesRes, recordsRes] = await Promise.all([
+          authFetch(`/api/characters/${characterId}`),
+          authFetch(`/api/characters/${characterId}/notes`),
+          authFetch(`/api/characters/${characterId}/daily-records`),
+        ]);
+        const charJson = await charRes.json();
+        const notesJson = await notesRes.json();
+        const recordsJson = await recordsRes.json();
 
-      if (charJson.data) {
-        setCharacter(charJson.data);
-        setNicknameValue(charJson.data.nickname);
+        if (charJson.data) {
+          setCharacter(charJson.data);
+          setNicknameValue(charJson.data.nickname);
       }
-      if (notesJson.data) setNotes(notesJson.data);
-      if (recordsJson.data) setDailyRecords(recordsJson.data);
+        if (notesJson.data) setNotes(notesJson.data);
+        if (recordsJson.data) setDailyRecords(recordsJson.data);
+      } else {
+        // Anonymous mode - localStorage
+        const localChar = localStore.getLocalCharacter(parseInt(characterId));
+        if (localChar) {
+          const charNotes = localStore.getLocalNotes(parseInt(characterId));
+          const charRecords = localStore.getLocalDailyRecords(parseInt(characterId));
+          const allChars = localStore.getLocalCharacters();
+          const scoredChar = allChars.find(c => c.id === localChar.id);
+          setCharacter({ ...localChar, score: scoredChar?.score || 0 });
+          setNicknameValue(localChar.nickname);
+        }
+        setNotes(localStore.getLocalNotes(parseInt(characterId)));
+        setDailyRecords(localStore.getLocalDailyRecords(parseInt(characterId)));
+      }
     } catch (err) {
       console.error('Failed to fetch data:', err);
     } finally {
       setLoading(false);
     }
-  }, [characterId]);
+  }, [characterId, authMode]);
 
   useEffect(() => {
-    if (configLoading) return;
-    fetchAll();
-  }, [fetchAll, configLoading]);
+    if (configLoading || authMode === 'checking') return;
+    fetchData();
+  }, [fetchData, configLoading, authMode]);
 
   // Basic info update
   const updateBasicInfo = async (key: string, value: string) => {
     if (!character) return;
     const newBasicInfo = { ...(character.basic_info || {}), [key]: value };
     try {
-      const res = await authFetch(`/api/characters/${characterId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ basic_info: newBasicInfo }),
-      });
-      const json = await res.json();
-      if (json.data) setCharacter(json.data);
+      if (authMode === 'authenticated') {
+        const res = await authFetch(`/api/characters/${characterId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ basic_info: newBasicInfo }),
+        });
+        const json = await res.json();
+        if (json.data) setCharacter(json.data);
+      } else {
+        localStore.updateLocalCharacter(parseInt(characterId), { basic_info: newBasicInfo });
+        setCharacter(prev => prev ? { ...prev, basic_info: newBasicInfo } : null);
+      }
     } catch (err) {
       console.error('Failed to update basic info:', err);
     }
@@ -134,13 +158,18 @@ export default function CharacterDetailPage() {
     if (!character) return;
     const newTopics = { ...(character.topics || {}), [key]: value };
     try {
-      const res = await authFetch(`/api/characters/${characterId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ topics: newTopics }),
-      });
-      const json = await res.json();
-      if (json.data) setCharacter(json.data);
+      if (authMode === 'authenticated') {
+        const res = await authFetch(`/api/characters/${characterId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ topics: newTopics }),
+        });
+        const json = await res.json();
+        if (json.data) setCharacter(json.data);
+      } else {
+        localStore.updateLocalCharacter(parseInt(characterId), { topics: newTopics });
+        setCharacter(prev => prev ? { ...prev, topics: newTopics } : null);
+      }
     } catch (err) {
       console.error('Failed to update topic:', err);
     }
@@ -150,13 +179,18 @@ export default function CharacterDetailPage() {
   const updateNickname = async () => {
     if (!nicknameValue.trim()) return;
     try {
-      const res = await authFetch(`/api/characters/${characterId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nickname: nicknameValue.trim() }),
-      });
-      const json = await res.json();
-      if (json.data) setCharacter(json.data);
+      if (authMode === 'authenticated') {
+        const res = await authFetch(`/api/characters/${characterId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nickname: nicknameValue.trim() }),
+        });
+        const json = await res.json();
+        if (json.data) setCharacter(json.data);
+      } else {
+        localStore.updateLocalCharacter(parseInt(characterId), { nickname: nicknameValue.trim() });
+        setCharacter(prev => prev ? { ...prev, nickname: nicknameValue.trim() } : null);
+      }
       setEditingNickname(false);
     } catch (err) {
       console.error('Failed to update nickname:', err);
@@ -167,14 +201,20 @@ export default function CharacterDetailPage() {
   const createNote = async () => {
     if (!newNoteContent.trim()) return;
     try {
-      const res = await authFetch(`/api/characters/${characterId}/notes`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: newNoteContent.trim() }),
-      });
-      const json = await res.json();
-      if (json.data) {
-        setNotes(prev => [json.data, ...prev]);
+      if (authMode === 'authenticated') {
+        const res = await authFetch(`/api/characters/${characterId}/notes`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ content: newNoteContent.trim() }),
+        });
+        const json = await res.json();
+        if (json.data) {
+          setNotes(prev => [json.data, ...prev]);
+          setNewNoteContent('');
+        }
+      } else {
+        const newNote = localStore.createLocalNote(parseInt(characterId), newNoteContent.trim());
+        setNotes(prev => [newNote, ...prev]);
         setNewNoteContent('');
       }
     } catch (err) {
@@ -185,14 +225,20 @@ export default function CharacterDetailPage() {
   const updateNote = async (noteId: number) => {
     if (!editingNoteContent.trim()) return;
     try {
-      const res = await authFetch(`/api/characters/${characterId}/notes/${noteId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: editingNoteContent.trim() }),
-      });
-      const json = await res.json();
-      if (json.data) {
-        setNotes(prev => prev.map(n => n.id === noteId ? json.data : n));
+      if (authMode === 'authenticated') {
+        const res = await authFetch(`/api/characters/${characterId}/notes/${noteId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ content: editingNoteContent.trim() }),
+        });
+        const json = await res.json();
+        if (json.data) {
+          setNotes(prev => prev.map(n => n.id === noteId ? json.data : n));
+          setEditingNoteId(null);
+        }
+      } else {
+        localStore.updateLocalNote(noteId, editingNoteContent.trim());
+        setNotes(prev => prev.map(n => n.id === noteId ? { ...n, content: editingNoteContent.trim(), updated_at: new Date().toISOString() } : n));
         setEditingNoteId(null);
       }
     } catch (err) {
@@ -203,9 +249,14 @@ export default function CharacterDetailPage() {
   const deleteNote = async (noteId: number) => {
     if (!confirm('确定删除这条笔记？')) return;
     try {
-      const res = await authFetch(`/api/characters/${characterId}/notes/${noteId}`, { method: 'DELETE' });
-      const json = await res.json();
-      if (json.success) {
+      if (authMode === 'authenticated') {
+        const res = await authFetch(`/api/characters/${characterId}/notes/${noteId}`, { method: 'DELETE' });
+        const json = await res.json();
+        if (json.success) {
+          setNotes(prev => prev.filter(n => n.id !== noteId));
+        }
+      } else {
+        localStore.deleteLocalNote(noteId);
         setNotes(prev => prev.filter(n => n.id !== noteId));
       }
     } catch (err) {
@@ -222,20 +273,39 @@ export default function CharacterDetailPage() {
         const val = newRecordInteractions[field.key];
         interactionData[field.key] = val === 'yes' ? true : val === 'no' ? false : null;
       }
-      const res = await authFetch(`/api/characters/${characterId}/daily-records`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      if (authMode === 'authenticated') {
+        const res = await authFetch(`/api/characters/${characterId}/daily-records`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            record_date: newRecordDate,
+            chat_progress: newRecordProgress || null,
+            ...interactionData,
+            emotional_state: newRecordEmotion || null,
+            notes: newRecordNotes || null,
+          }),
+        });
+        const json = await res.json();
+        if (json.data) {
+          setDailyRecords(prev => [json.data, ...prev]);
+          setNewRecordProgress('');
+          setNewRecordEmotion('');
+          setNewRecordNotes('');
+          setNewRecordInteractions({});
+        }
+      } else {
+        const newRecord = localStore.createLocalDailyRecord(parseInt(characterId), {
           record_date: newRecordDate,
           chat_progress: newRecordProgress || null,
-          ...interactionData,
+          did_ask_back: interactionData.did_ask_back ?? null,
+          did_find_topic: interactionData.did_find_topic ?? null,
+          used_emoji: interactionData.used_emoji ?? null,
+          shared_photo: interactionData.shared_photo ?? null,
+          sent_voice: interactionData.sent_voice ?? null,
           emotional_state: newRecordEmotion || null,
           notes: newRecordNotes || null,
-        }),
-      });
-      const json = await res.json();
-      if (json.data) {
-        setDailyRecords(prev => [json.data, ...prev]);
+        });
+        setDailyRecords(prev => [newRecord, ...prev]);
         setNewRecordProgress('');
         setNewRecordEmotion('');
         setNewRecordNotes('');
@@ -249,9 +319,14 @@ export default function CharacterDetailPage() {
   const deleteDailyRecord = async (recordId: number) => {
     if (!confirm('确定删除这条记录？')) return;
     try {
-      const res = await authFetch(`/api/characters/${characterId}/daily-records/${recordId}`, { method: 'DELETE' });
-      const json = await res.json();
-      if (json.success) {
+      if (authMode === 'authenticated') {
+        const res = await authFetch(`/api/characters/${characterId}/daily-records/${recordId}`, { method: 'DELETE' });
+        const json = await res.json();
+        if (json.success) {
+          setDailyRecords(prev => prev.filter(r => r.id !== recordId));
+        }
+      } else {
+        localStore.deleteLocalDailyRecord(recordId);
         setDailyRecords(prev => prev.filter(r => r.id !== recordId));
       }
     } catch (err) {

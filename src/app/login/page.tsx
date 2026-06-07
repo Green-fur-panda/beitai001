@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
 const APP_ICON_URL = 'https://coze-coding-project.tos.coze.site/gen_project_icon/2026-06-07/7648550275489595432_1780818943.png?sign=4902885839-09c305341d-0-ff5c0994184c58034790d3221b5f850ce8dc6e4a466abae933a5f7b779791fb7';
-const APP_NAME = '备胎辅助器';
+const APP_NAME = '舔狗辅助器';
 
 export default function LoginPage() {
   const router = useRouter();
