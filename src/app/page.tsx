@@ -115,6 +115,27 @@ export default function HomePage() {
     check();
   }, [configLoading]);
 
+  // Analytics: page view tracking
+  useEffect(() => {
+    try {
+      let vid = localStorage.getItem('tg_vid');
+      if (!vid) {
+        vid = 'v_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+        localStorage.setItem('tg_vid', vid);
+      }
+      fetch('/api/analytics', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          visitor_id: vid,
+          page: 'home',
+          referrer: document.referrer || undefined,
+          is_logged_in: authMode === 'authenticated',
+        }),
+      }).catch(() => {});
+    } catch {}
+  }, [authMode]);
+
   // 5-minute login prompt timer for anonymous users
   useEffect(() => {
     if (authMode !== 'anonymous') return;

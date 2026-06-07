@@ -131,6 +131,28 @@ export default function CharacterDetailPage() {
     fetchData();
   }, [fetchData, configLoading, authMode]);
 
+  // Analytics: page view tracking
+  useEffect(() => {
+    if (authMode === 'checking') return;
+    try {
+      let vid = localStorage.getItem('tg_vid');
+      if (!vid) {
+        vid = 'v_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+        localStorage.setItem('tg_vid', vid);
+      }
+      fetch('/api/analytics', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          visitor_id: vid,
+          page: 'detail',
+          referrer: document.referrer || undefined,
+          is_logged_in: authMode === 'authenticated',
+        }),
+      }).catch(() => {});
+    } catch {}
+  }, [authMode]);
+
   // Basic info update
   const updateBasicInfo = async (key: string, value: string) => {
     if (!character) return;
