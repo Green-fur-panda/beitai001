@@ -64,6 +64,15 @@ export const SCORING = {
   sent_voice: 2,                // 语音 +2
 } as const;
 
+// Score tiers
+export const SCORE_TIERS = [
+  { min: 80, label: '增进暧昧', color: 'rose-copper' },
+  { min: 60, label: '可以邀约', color: 'success' },
+  { min: 40, label: '建立联系', color: 'primary' },
+  { min: 20, label: '加深印象', color: 'amber' },
+  { min: 0,  label: '初步了解', color: 'muted' },
+] as const;
+
 // Daily interaction fields
 export const DAILY_INTERACTION_FIELDS = [
   { key: "did_ask_back", label: "对方有反问你的信息", icon: "💬", score: SCORING.did_ask_back },

@@ -57,17 +57,27 @@ function getNicknameColor(index: number): string {
 }
 
 function getScoreColor(score: number): string {
-  if (score >= 80) return 'text-success';
-  if (score >= 50) return 'text-primary';
+  if (score >= 80) return 'text-rose-copper';
+  if (score >= 60) return 'text-success';
+  if (score >= 40) return 'text-primary';
   if (score >= 20) return 'text-amber-400';
   return 'text-muted-foreground';
 }
 
 function getScoreLabel(score: number): string {
-  if (score >= 80) return '情报高手';
-  if (score >= 50) return '稳步推进';
-  if (score >= 20) return '初有眉目';
-  return '尚未起步';
+  if (score >= 80) return '增进暧昧';
+  if (score >= 60) return '可以邀约';
+  if (score >= 40) return '建立联系';
+  if (score >= 20) return '加深印象';
+  return '初步了解';
+}
+
+function getScoreLabelStyle(score: number): string {
+  if (score >= 80) return 'bg-rose-copper/10 text-rose-copper border-rose-copper/20';
+  if (score >= 60) return 'bg-success/10 text-success border-success/20';
+  if (score >= 40) return 'bg-primary/10 text-primary border-primary/20';
+  if (score >= 20) return 'bg-amber-500/10 text-amber-400 border-amber-400/20';
+  return 'bg-secondary text-muted-foreground border-border';
 }
 
 export default function HomePage() {
@@ -298,12 +308,7 @@ export default function HomePage() {
                             <span className="ml-0.5 text-xs font-normal text-muted-foreground">分</span>
                           </p>
                         </div>
-                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                          score >= 80 ? 'bg-success/10 text-success' :
-                          score >= 50 ? 'bg-primary/10 text-primary' :
-                          score >= 20 ? 'bg-amber-500/10 text-amber-400' :
-                          'bg-secondary text-muted-foreground'
-                        }`}>
+                        <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-medium ${getScoreLabelStyle(score)}`}>
                           {getScoreLabel(score)}
                         </span>
                       </div>
