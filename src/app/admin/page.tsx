@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 
 interface Stats {
@@ -17,16 +17,14 @@ interface Stats {
 
 export default function AdminPage() {
   const [stats, setStats] = useState<Stats | null>(null);
-  const [initialLoading, setInitialLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const [lastUpdate, setLastUpdate] = useState<string>('');
   const router = useRouter();
+  const fetchingRef = useRef(false);
 
-  const fetchStats = async (isRefresh = false) => {
-    if (isRefresh) {
-      setRefreshing(true);
-    }
-    setError('');
+  const fetchStats = useCallback(async () => {
+    if (fetchingRef.current) return;
+    fetchingRef.current = true;
     try {
       const res = await fetch('/api/admin/stats');
       if (!res.ok) {
@@ -35,32 +33,27 @@ export default function AdminPage() {
       }
       const data = await res.json();
       setStats(data);
+      setLastUpdate(new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+      setError('');
     } catch {
       setError('查询失败');
     } finally {
-      setInitialLoading(false);
-      setRefreshing(false);
+      fetchingRef.current = false;
     }
-  };
+  }, []);
 
+  // Initial fetch
   useEffect(() => {
     fetchStats();
-  }, []);
+  }, [fetchStats]);
 
   // Auto refresh every 30s
   useEffect(() => {
-    const interval = setInterval(() => fetchStats(true), 30000);
+    const interval = setInterval(fetchStats, 30000);
     return () => clearInterval(interval);
-  }, []);
+  }, [fetchStats]);
 
-  const statCard = (label: string, value: string | number, color = '#f5a623') => (
-    <div className="bg-[#1a1a1f] border border-[#2a2a30] rounded-xl p-5">
-      <div className="text-[#8a8690] text-xs mb-1">{label}</div>
-      <div className="text-2xl font-semibold" style={{ color }}>{value}</div>
-    </div>
-  );
-
-  if (initialLoading && !stats) {
+  if (!stats) {
     return (
       <div className="min-h-screen bg-[#0f0f11] flex items-center justify-center">
         <div className="text-[#8a8690]">加载中...</div>
@@ -76,8 +69,6 @@ export default function AdminPage() {
     );
   }
 
-  if (!stats) return null;
-
   return (
     <div className="min-h-screen bg-[#0f0f11] p-4 sm:p-6">
       <div className="max-w-5xl mx-auto">
@@ -85,12 +76,12 @@ export default function AdminPage() {
         <div className="flex items-center justify-between mb-6">
           <h1 className="text-lg font-semibold text-[#e8e6e3]">舔狗辅助器 · 运营数据</h1>
           <div className="flex items-center gap-3">
+            <span className="text-[#8a8690]/40 text-xs">最后更新 {lastUpdate}</span>
             <button
-              onClick={() => fetchStats(true)}
-              disabled={refreshing}
+              onClick={fetchStats}
               className="text-[#8a8690] text-xs hover:text-[#e8e6e3] transition-colors"
             >
-              {refreshing ? '刷新中...' : '刷新'}
+              刷新
             </button>
             <button
               onClick={() => router.push('/')}
@@ -103,14 +94,38 @@ export default function AdminPage() {
 
         {/* Stat Cards */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
-          {statCard('总访问量', stats.total_views)}
-          {statCard('独立访客', stats.unique_visitors, '#4ecdc4')}
-          {statCard('今日访问', stats.today_views, '#e8927c')}
-          {statCard('今日访客', stats.today_unique_visitors, '#e8927c')}
-          {statCard('注册用户', stats.registered_users, '#4ecdc4')}
-          {statCard('登录访问次数', stats.logged_in_visits, '#4ecdc4')}
-          {statCard('目标总数', stats.total_characters)}
-          {statCard('注册转化率', stats.unique_visitors > 0 ? ((stats.registered_users / stats.unique_visitors) * 100).toFixed(1) + '%' : '0.0%')}
+          <div className="bg-[#1a1a1f] border border-[#2a2a30] rounded-xl p-5">
+            <div className="text-[#8a8690] text-xs mb-1">总访问量</div>
+            <div className="text-2xl font-semibold text-[#f5a623]">{stats.total_views}</div>
+          </div>
+          <div className="bg-[#1a1a1f] border border-[#2a2a30] rounded-xl p-5">
+            <div className="text-[#8a8690] text-xs mb-1">独立访客</div>
+            <div className="text-2xl font-semibold text-[#4ecdc4]">{stats.unique_visitors}</div>
+          </div>
+          <div className="bg-[#1a1a1f] border border-[#2a2a30] rounded-xl p-5">
+            <div className="text-[#8a8690] text-xs mb-1">今日访问</div>
+            <div className="text-2xl font-semibold text-[#e8927c]">{stats.today_views}</div>
+          </div>
+          <div className="bg-[#1a1a1f] border border-[#2a2a30] rounded-xl p-5">
+            <div className="text-[#8a8690] text-xs mb-1">今日访客</div>
+            <div className="text-2xl font-semibold text-[#e8927c]">{stats.today_unique_visitors}</div>
+          </div>
+          <div className="bg-[#1a1a1f] border border-[#2a2a30] rounded-xl p-5">
+            <div className="text-[#8a8690] text-xs mb-1">注册用户</div>
+            <div className="text-2xl font-semibold text-[#4ecdc4]">{stats.registered_users}</div>
+          </div>
+          <div className="bg-[#1a1a1f] border border-[#2a2a30] rounded-xl p-5">
+            <div className="text-[#8a8690] text-xs mb-1">登录访问次数</div>
+            <div className="text-2xl font-semibold text-[#4ecdc4]">{stats.logged_in_visits}</div>
+          </div>
+          <div className="bg-[#1a1a1f] border border-[#2a2a30] rounded-xl p-5">
+            <div className="text-[#8a8690] text-xs mb-1">目标总数</div>
+            <div className="text-2xl font-semibold text-[#f5a623]">{stats.total_characters}</div>
+          </div>
+          <div className="bg-[#1a1a1f] border border-[#2a2a30] rounded-xl p-5">
+            <div className="text-[#8a8690] text-xs mb-1">注册转化率</div>
+            <div className="text-2xl font-semibold text-[#f5a623]">{stats.unique_visitors > 0 ? ((stats.registered_users / stats.unique_visitors) * 100).toFixed(1) + '%' : '0.0%'}</div>
+          </div>
         </div>
 
         {/* 7-Day Trend */}
@@ -149,7 +164,7 @@ export default function AdminPage() {
                     <span className="text-xs text-[#8a8690] w-16 shrink-0">{page}</span>
                     <div className="flex-1 bg-[#0f0f11] rounded-full h-4 overflow-hidden">
                       <div
-                        className="h-full bg-[#f5a623]/30 rounded-full transition-all duration-500"
+                        className="h-full bg-[#f5a623]/30 rounded-full"
                         style={{ width: `${width}%` }}
                       />
                     </div>
@@ -160,7 +175,7 @@ export default function AdminPage() {
           </div>
         </div>
 
-        <p className="text-center text-[#8a8690]/50 text-xs">数据每30秒自动刷新 {refreshing && '· 更新中...'}</p>
+        <p className="text-center text-[#8a8690]/50 text-xs">数据每30秒自动刷新</p>
       </div>
     </div>
   );
