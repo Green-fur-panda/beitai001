@@ -17,26 +17,30 @@ interface Stats {
 
 export default function AdminPage() {
   const [stats, setStats] = useState<Stats | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const router = useRouter();
 
-  const fetchStats = async () => {
-    setLoading(true);
+  const fetchStats = async (isRefresh = false) => {
+    if (isRefresh) {
+      setRefreshing(true);
+    }
     setError('');
     try {
       const res = await fetch('/api/admin/stats');
       if (!res.ok) {
         setError('查询失败');
-        setLoading(false);
         return;
       }
       const data = await res.json();
       setStats(data);
     } catch {
       setError('查询失败');
+    } finally {
+      setInitialLoading(false);
+      setRefreshing(false);
     }
-    setLoading(false);
   };
 
   useEffect(() => {
@@ -45,7 +49,7 @@ export default function AdminPage() {
 
   // Auto refresh every 30s
   useEffect(() => {
-    const interval = setInterval(fetchStats, 30000);
+    const interval = setInterval(() => fetchStats(true), 30000);
     return () => clearInterval(interval);
   }, []);
 
@@ -56,7 +60,7 @@ export default function AdminPage() {
     </div>
   );
 
-  if (loading && !stats) {
+  if (initialLoading && !stats) {
     return (
       <div className="min-h-screen bg-[#0f0f11] flex items-center justify-center">
         <div className="text-[#8a8690]">加载中...</div>
@@ -82,11 +86,11 @@ export default function AdminPage() {
           <h1 className="text-lg font-semibold text-[#e8e6e3]">舔狗辅助器 · 运营数据</h1>
           <div className="flex items-center gap-3">
             <button
-              onClick={fetchStats}
-              disabled={loading}
+              onClick={() => fetchStats(true)}
+              disabled={refreshing}
               className="text-[#8a8690] text-xs hover:text-[#e8e6e3] transition-colors"
             >
-              刷新
+              {refreshing ? '刷新中...' : '刷新'}
             </button>
             <button
               onClick={() => router.push('/')}
@@ -156,7 +160,7 @@ export default function AdminPage() {
           </div>
         </div>
 
-        <p className="text-center text-[#8a8690]/50 text-xs">数据每30秒自动刷新</p>
+        <p className="text-center text-[#8a8690]/50 text-xs">数据每30秒自动刷新 {refreshing && '· 更新中...'}</p>
       </div>
     </div>
   );
