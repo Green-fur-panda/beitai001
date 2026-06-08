@@ -1,14 +1,8 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 
-const ADMIN_PASSWORD = 'tiangou2026';
-
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
-    const auth = request.headers.get('x-admin-key');
-    if (auth !== ADMIN_PASSWORD) {
-      return NextResponse.json({ error: '未授权' }, { status: 401 });
-    }
 
     const supabase = getSupabaseClient();
 
