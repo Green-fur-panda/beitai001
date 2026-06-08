@@ -115,8 +115,13 @@ export default function HomePage() {
     check();
   }, [configLoading]);
 
-  // Analytics: page view tracking
+  // Analytics: page view tracking (deduplicated per session)
+  const analyticsSentRef = useRef(false);
   useEffect(() => {
+    if (authMode === 'checking') return;
+    if (analyticsSentRef.current) return;
+    analyticsSentRef.current = true;
+
     try {
       let vid = localStorage.getItem('tg_vid');
       if (!vid) {

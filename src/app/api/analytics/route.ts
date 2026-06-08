@@ -16,6 +16,21 @@ export async function POST(request: NextRequest) {
     }
 
     const supabase = getSupabaseClient();
+
+    // Dedup: skip if same visitor + page within 5 minutes
+    const fiveMinAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+    const { data: recent } = await supabase
+      .from('page_views')
+      .select('id')
+      .eq('visitor_id', visitor_id)
+      .eq('page', page)
+      .gte('created_at', fiveMinAgo)
+      .limit(1);
+
+    if (recent && recent.length > 0) {
+      return NextResponse.json({ ok: true, dedup: true });
+    }
+
     const { error } = await supabase.from('page_views').insert({
       visitor_id,
       page,

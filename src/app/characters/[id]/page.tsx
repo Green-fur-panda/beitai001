@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -131,9 +131,13 @@ export default function CharacterDetailPage() {
     fetchData();
   }, [fetchData, configLoading, authMode]);
 
-  // Analytics: page view tracking
+  // Analytics: page view tracking (deduplicated per session)
+  const analyticsSentRef = useRef(false);
   useEffect(() => {
     if (authMode === 'checking') return;
+    if (analyticsSentRef.current) return;
+    analyticsSentRef.current = true;
+
     try {
       let vid = localStorage.getItem('tg_vid');
       if (!vid) {
